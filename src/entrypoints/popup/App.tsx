@@ -46,7 +46,6 @@ export default function App() {
     );
   }
 
-  const selector = buildSelector(element);
   const ancestors = buildAncestorBreadcrumb(element);
 
   return (
@@ -58,13 +57,43 @@ export default function App() {
         </Button>
       </div>
 
-      {/* Element selector */}
+      {/* Source location */}
+      {element.sourceLocation && (
+        <div className="mb-3">
+          <label className="mb-1 block text-xs font-medium text-muted-foreground">
+            Source
+          </label>
+          <div className="rounded border border-blue-200 bg-blue-50 px-2 py-1.5 dark:border-blue-800 dark:bg-blue-950">
+            <code className="text-sm text-blue-900 dark:text-blue-100">
+              {element.sourceLocation.fileName}:
+              {element.sourceLocation.lineNumber}
+            </code>
+            {element.sourceLocation.componentName !== 'Unknown' && (
+              <div className="mt-0.5 text-xs text-blue-600 dark:text-blue-400">
+                in &lt;{element.sourceLocation.componentName}&gt;
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Project root */}
       <div className="mb-3">
         <label className="mb-1 block text-xs font-medium text-muted-foreground">
-          Element
+          Project Root
         </label>
         <code className="block rounded bg-muted px-2 py-1 text-sm break-all">
-          {selector}
+          {element.sourceLocation?.projectRoot ?? 'Unknown'}
+        </code>
+      </div>
+
+      {/* Unique CSS selector */}
+      <div className="mb-3">
+        <label className="mb-1 block text-xs font-medium text-muted-foreground">
+          Selector
+        </label>
+        <code className="block rounded bg-muted px-2 py-1 text-sm break-all">
+          {element.selector}
         </code>
       </div>
 
@@ -152,13 +181,6 @@ export default function App() {
       </div>
     </div>
   );
-}
-
-function buildSelector(el: CapturedElement): string {
-  let s = el.tagName.toLowerCase();
-  if (el.id) s += `#${el.id}`;
-  if (el.classList.length > 0) s += '.' + el.classList.join('.');
-  return s;
 }
 
 function buildAncestorBreadcrumb(el: CapturedElement): string {

@@ -1,3 +1,9 @@
+import {
+  getSourceLocation,
+  type SourceLocation,
+} from '@/lib/get-source-location';
+import { buildUniqueSelector } from '@/lib/build-unique-selector';
+
 export type CapturedElement = {
   tagName: string;
   id: string;
@@ -10,6 +16,8 @@ export type CapturedElement = {
   ancestors: { tagName: string; classList: string[] }[];
   previousSibling: { tagName: string; classList: string[] } | null;
   nextSibling: { tagName: string; classList: string[] } | null;
+  selector: string;
+  sourceLocation?: SourceLocation;
 };
 
 export default defineContentScript({
@@ -107,6 +115,9 @@ export default defineContentScript({
       const prevEl = el.previousElementSibling;
       const nextEl = el.nextElementSibling;
 
+      const sourceLocation = getSourceLocation(el) ?? undefined;
+      const selector = buildUniqueSelector(el);
+
       return {
         tagName: el.tagName,
         id: el.id,
@@ -137,6 +148,8 @@ export default defineContentScript({
               classList: Array.from(nextEl.classList),
             }
           : null,
+        selector,
+        sourceLocation,
       };
     }
 
