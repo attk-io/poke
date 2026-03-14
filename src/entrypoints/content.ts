@@ -191,6 +191,17 @@ export default defineContentScript({
         } else if (message.type === 'deactivate') {
           deactivate();
           sendResponse({ ok: true });
+        } else if (message.type === 'get-page-config') {
+          const apiUrlMeta = document.querySelector(
+            'meta[name="devinspector:api-url"]',
+          );
+          const projectRootMeta = document.querySelector(
+            'meta[name="devinspector:project-root"]',
+          );
+          sendResponse({
+            apiUrl: apiUrlMeta?.getAttribute('content') ?? null,
+            projectRoot: projectRootMeta?.getAttribute('content') ?? null,
+          });
         }
       },
     );
