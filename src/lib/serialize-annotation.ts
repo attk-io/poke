@@ -1,5 +1,7 @@
 import type { CapturedElement } from '@/entrypoints/content';
 
+export const ANNOTATION_VERSION = 2;
+
 function escapeYaml(value: string): string {
   if (
     value.includes(':') ||
@@ -27,19 +29,56 @@ export interface AnnotationFieldToggles {
   outerHTML: boolean;
 }
 
+export const DEFAULT_FIELD_TOGGLES: AnnotationFieldToggles = {
+  source: true,
+  projectRoot: true,
+  selector: true,
+  ancestors: false,
+  siblings: false,
+  attributes: false,
+  textContent: false,
+  boundingRect: false,
+  outerHTML: false,
+};
+
+export type AnnotationFieldKey = keyof AnnotationFieldToggles;
+
+export const ALL_FIELD_KEYS: AnnotationFieldKey[] = [
+  'source',
+  'projectRoot',
+  'selector',
+  'ancestors',
+  'siblings',
+  'attributes',
+  'textContent',
+  'boundingRect',
+  'outerHTML',
+];
+
 export function serializeAnnotation(
   element: CapturedElement,
   filename: string,
-  fields?: AnnotationFieldToggles,
+  fields: AnnotationFieldToggles,
+  createdAt?: string,
 ): string {
-  const createdAt = new Date().toISOString();
+  const timestamp = createdAt ?? new Date().toISOString();
+
+  const disabledFields = ALL_FIELD_KEYS.filter((key) => !fields[key]);
 
   const lines: string[] = [
     '---',
+    `version: ${ANNOTATION_VERSION}`,
     `id: ${escapeYaml(filename)}`,
-    `created_at: ${createdAt}`,
+    `created_at: ${timestamp}`,
     `tag_name: ${element.tagName.toLowerCase()}`,
   ];
+
+  if (disabledFields.length > 0) {
+    lines.push(`disabled_fields:`);
+    for (const field of disabledFields) {
+      lines.push(`  - ${field}`);
+    }
+  }
 
   if (element.id) {
     lines.push(`element_id: ${escapeYaml(element.id)}`);
@@ -52,45 +91,38 @@ export function serializeAnnotation(
     }
   }
 
-  if (!fields || fields.selector) {
-    lines.push(`selector: ${escapeYaml(element.selector)}`);
-  }
+  lines.push(`selector: ${escapeYaml(element.selector)}`);
 
-  if ((!fields || fields.source) && element.sourceLocation) {
+  if (element.sourceLocation) {
     lines.push(`source:`);
     lines.push(`  file: ${escapeYaml(element.sourceLocation.fileName)}`);
     lines.push(`  line: ${element.sourceLocation.lineNumber}`);
     lines.push(
       `  component: ${escapeYaml(element.sourceLocation.componentName)}`,
     );
-    if ((!fields || fields.projectRoot) && element.sourceLocation.projectRoot) {
+    if (element.sourceLocation.projectRoot) {
       lines.push(
         `  project_root: ${escapeYaml(element.sourceLocation.projectRoot)}`,
       );
     }
   }
 
-  if (
-    (!fields || fields.attributes) &&
-    Object.keys(element.attributes).length > 0
-  ) {
+  if (Object.keys(element.attributes).length > 0) {
     lines.push(`attributes:`);
     for (const [key, value] of Object.entries(element.attributes)) {
       lines.push(`  ${key}: ${escapeYaml(value)}`);
     }
   }
 
-  if ((!fields || fields.textContent) && element.textContent) {
+  if (element.textContent) {
     lines.push(`text_content: ${escapeYaml(element.textContent)}`);
   }
 
-  if (!fields || fields.boundingRect) {
-    lines.push(
-      `rect: { x: ${element.rect.x}, y: ${element.rect.y}, width: ${element.rect.width}, height: ${element.rect.height} }`,
-    );
-  }
+  lines.push(
+    `rect: { x: ${element.rect.x}, y: ${element.rect.y}, width: ${element.rect.width}, height: ${element.rect.height} }`,
+  );
 
-  if ((!fields || fields.ancestors) && element.ancestors.length > 0) {
+  if (element.ancestors.length > 0) {
     lines.push(`ancestors:`);
     for (const a of element.ancestors) {
       const tag = a.tagName.toLowerCase();
@@ -99,29 +131,26 @@ export function serializeAnnotation(
     }
   }
 
-  if (!fields || fields.siblings) {
-    if (element.previousSibling) {
-      const tag = element.previousSibling.tagName.toLowerCase();
-      const classes =
-        element.previousSibling.classList.length > 0
-          ? `.${element.previousSibling.classList.join('.')}`
-          : '';
-      lines.push(`previous_sibling: ${tag}${classes}`);
-    }
-
-    if (element.nextSibling) {
-      const tag = element.nextSibling.tagName.toLowerCase();
-      const classes =
-        element.nextSibling.classList.length > 0
-          ? `.${element.nextSibling.classList.join('.')}`
-          : '';
-      lines.push(`next_sibling: ${tag}${classes}`);
-    }
+  if (element.previousSibling) {
+    const tag = element.previousSibling.tagName.toLowerCase();
+    const classes =
+      element.previousSibling.classList.length > 0
+        ? `.${element.previousSibling.classList.join('.')}`
+        : '';
+    lines.push(`previous_sibling: ${tag}${classes}`);
   }
 
-  if (!fields || fields.outerHTML) {
-    lines.push(`outer_html: ${escapeYaml(element.outerHTML)}`);
+  if (element.nextSibling) {
+    const tag = element.nextSibling.tagName.toLowerCase();
+    const classes =
+      element.nextSibling.classList.length > 0
+        ? `.${element.nextSibling.classList.join('.')}`
+        : '';
+    lines.push(`next_sibling: ${tag}${classes}`);
   }
+
+  lines.push(`outer_html: ${escapeYaml(element.outerHTML)}`);
+
   lines.push('---');
   lines.push('');
   lines.push('<!-- Developer Notes -->');

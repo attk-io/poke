@@ -1,6 +1,7 @@
 import type { CapturedElement } from './content';
 
 let capturedElement: CapturedElement | null = null;
+let reinspectAnnotationId: string | null = null;
 
 export default defineBackground(() => {
   browser.runtime.onMessage.addListener(
@@ -12,6 +13,8 @@ export default defineBackground(() => {
         filename?: string;
         content?: string;
         apiUrl?: string;
+        projectRoot?: string;
+        id?: string;
       },
       _sender,
       sendResponse,
@@ -45,6 +48,85 @@ export default defineBackground(() => {
         sendResponse({ ok: true });
       } else if (message.type === 'get-captured-element') {
         sendResponse(capturedElement);
+      } else if (message.type === 'get-page-config') {
+        browser.tabs.query({ active: true, currentWindow: true }).then(
+          (tabs) => {
+            const tabId = tabs[0]?.id;
+            if (tabId != null) {
+              browser.tabs
+                .sendMessage(tabId, { type: 'get-page-config' })
+                .then(
+                  (response: {
+                    apiUrl: string | null;
+                    projectRoot: string | null;
+                  }) => {
+                    sendResponse(response);
+                  },
+                )
+                .catch(() => {
+                  sendResponse({ apiUrl: null, projectRoot: null });
+                });
+            } else {
+              sendResponse({ apiUrl: null, projectRoot: null });
+            }
+          },
+          () => {
+            sendResponse({ apiUrl: null, projectRoot: null });
+          },
+        );
+      } else if (message.type === 'list-annotations') {
+        const { apiUrl, projectRoot } = message;
+        if (!apiUrl || !projectRoot) {
+          sendResponse({ ok: false, error: 'Missing apiUrl or projectRoot' });
+          return true;
+        }
+        fetch(
+          `${apiUrl}/list-annotations?projectRoot=${encodeURIComponent(projectRoot)}`,
+        )
+          .then((res) => {
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            return res.json();
+          })
+          .then((data: unknown) => sendResponse(data))
+          .catch((err: unknown) => {
+            sendResponse({ ok: false, error: String(err) });
+          });
+      } else if (message.type === 'get-annotation') {
+        const { apiUrl, projectRoot, id } = message;
+        if (!apiUrl || !projectRoot || !id) {
+          sendResponse({ ok: false, error: 'Missing required fields' });
+          return true;
+        }
+        fetch(
+          `${apiUrl}/get-annotation?projectRoot=${encodeURIComponent(projectRoot)}&id=${encodeURIComponent(id)}`,
+        )
+          .then((res) => {
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            return res.json();
+          })
+          .then((data: unknown) => sendResponse(data))
+          .catch((err: unknown) => {
+            sendResponse({ ok: false, error: String(err) });
+          });
+      } else if (message.type === 'launch-claude') {
+        const { apiUrl } = message;
+        if (!apiUrl) {
+          sendResponse({ ok: false, error: 'Missing apiUrl' });
+          return true;
+        }
+        fetch(`${apiUrl}/launch-claude`, { method: 'POST' })
+          .then((res) => res.json())
+          .then((data: unknown) => sendResponse(data))
+          .catch((err: unknown) => {
+            sendResponse({ ok: false, error: String(err) });
+          });
+      } else if (message.type === 'set-reinspect-id') {
+        reinspectAnnotationId = message.id ?? null;
+        sendResponse({ ok: true });
+      } else if (message.type === 'get-reinspect-id') {
+        const id = reinspectAnnotationId;
+        reinspectAnnotationId = null; // consume once
+        sendResponse(id);
       } else if (message.type === 'save-annotation') {
         const { targetDir, filename, content, apiUrl } = message;
         if (!apiUrl || !targetDir || !filename || !content) {
