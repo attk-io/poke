@@ -8,6 +8,7 @@ export default defineConfig({
     name: 'DevInspector',
     description: 'Inspect web elements and generate context-rich prompts',
     permissions: ['activeTab', 'storage'],
+    host_permissions: ['http://localhost/*'],
   },
   vite: () => ({
     plugins: [tailwindcss()],

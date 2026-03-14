@@ -1,9 +1,15 @@
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import type { CapturedElement } from '../content';
+import { generateCodename } from '@/lib/generate-codename';
+import { serializeAnnotation } from '@/lib/serialize-annotation';
 
 export default function App() {
   const [element, setElement] = useState<CapturedElement | null>(null);
+  const [saveStatus, setSaveStatus] = useState<
+    'idle' | 'saving' | 'saved' | 'error'
+  >('idle');
+  const [saveMessage, setSaveMessage] = useState('');
 
   useEffect(() => {
     browser.runtime
@@ -24,10 +30,47 @@ export default function App() {
 
   function handleReinspect() {
     setElement(null);
+    setSaveStatus('idle');
+    setSaveMessage('');
     void browser.runtime
       .sendMessage({ type: 'activate-inspector' })
       .then(() => {
         window.close();
+      });
+  }
+
+  function handleSaveAnnotation() {
+    if (!element) return;
+    const projectRoot = element.sourceLocation?.projectRoot;
+    if (!projectRoot || !element.apiUrl) return;
+
+    setSaveStatus('saving');
+    setSaveMessage('');
+
+    const codename = generateCodename();
+    const content = serializeAnnotation(element, codename);
+    const targetDir = `${projectRoot}/.devinspector/annotations`;
+
+    void browser.runtime
+      .sendMessage({
+        type: 'save-annotation',
+        targetDir,
+        filename: codename,
+        content,
+        apiUrl: element.apiUrl,
+      })
+      .then((response: { ok: boolean; path?: string; error?: string }) => {
+        if (response.ok) {
+          setSaveStatus('saved');
+          setSaveMessage(response.path ?? '');
+        } else {
+          setSaveStatus('error');
+          setSaveMessage(response.error ?? 'Unknown error');
+        }
+      })
+      .catch((err: unknown) => {
+        setSaveStatus('error');
+        setSaveMessage(String(err));
       });
   }
 
@@ -52,10 +95,42 @@ export default function App() {
     <div className="w-[400px] p-4">
       <div className="mb-3 flex items-center justify-between">
         <h1 className="text-lg font-semibold">DevInspector</h1>
-        <Button variant="outline" size="sm" onClick={handleReinspect}>
-          Re-inspect
-        </Button>
+        <div className="flex gap-1.5">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleSaveAnnotation}
+            disabled={
+              !element.sourceLocation?.projectRoot ||
+              !element.apiUrl ||
+              saveStatus === 'saving'
+            }
+            title={
+              !element.sourceLocation?.projectRoot
+                ? 'Project root not detected'
+                : !element.apiUrl
+                  ? 'DevInspector plugin not detected'
+                  : undefined
+            }
+          >
+            {saveStatus === 'saving' ? 'Saving...' : 'Save'}
+          </Button>
+          <Button variant="outline" size="sm" onClick={handleReinspect}>
+            Re-inspect
+          </Button>
+        </div>
       </div>
+
+      {saveStatus === 'saved' && (
+        <div className="mb-3 rounded border border-green-200 bg-green-50 px-2 py-1.5 text-xs text-green-800 break-all dark:border-green-800 dark:bg-green-950 dark:text-green-200">
+          Saved: {saveMessage}
+        </div>
+      )}
+      {saveStatus === 'error' && (
+        <div className="mb-3 rounded border border-red-200 bg-red-50 px-2 py-1.5 text-xs text-red-800 break-all dark:border-red-800 dark:bg-red-950 dark:text-red-200">
+          Error: {saveMessage}
+        </div>
+      )}
 
       {/* Source location */}
       <div className="mb-3">

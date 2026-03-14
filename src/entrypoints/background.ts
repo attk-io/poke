@@ -5,7 +5,14 @@ let capturedElement: CapturedElement | null = null;
 export default defineBackground(() => {
   browser.runtime.onMessage.addListener(
     (
-      message: { type: string; data?: CapturedElement },
+      message: {
+        type: string;
+        data?: CapturedElement;
+        targetDir?: string;
+        filename?: string;
+        content?: string;
+        apiUrl?: string;
+      },
       _sender,
       sendResponse,
     ) => {
@@ -38,6 +45,27 @@ export default defineBackground(() => {
         sendResponse({ ok: true });
       } else if (message.type === 'get-captured-element') {
         sendResponse(capturedElement);
+      } else if (message.type === 'save-annotation') {
+        const { targetDir, filename, content, apiUrl } = message;
+        if (!apiUrl || !targetDir || !filename || !content) {
+          sendResponse({ ok: false, error: 'Missing required fields' });
+          return true;
+        }
+
+        fetch(`${apiUrl}/save-annotation`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ targetDir, filename, content }),
+        })
+          .then((res) => res.json())
+          .then((data: { ok: boolean; path?: string; error?: string }) => {
+            sendResponse(data);
+          })
+          .catch((err: unknown) => {
+            const message =
+              err instanceof TypeError ? 'Dev server not running' : String(err);
+            sendResponse({ ok: false, error: message });
+          });
       }
 
       return true; // keep channel open for async sendResponse

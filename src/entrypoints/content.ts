@@ -18,6 +18,7 @@ export type CapturedElement = {
   nextSibling: { tagName: string; classList: string[] } | null;
   selector: string;
   sourceLocation?: SourceLocation;
+  apiUrl?: string;
 };
 
 export default defineContentScript({
@@ -117,6 +118,10 @@ export default defineContentScript({
 
       const sourceLocation = getSourceLocation(el) ?? undefined;
       const selector = buildUniqueSelector(el);
+      const apiUrlMeta = document.querySelector(
+        'meta[name="devinspector:api-url"]',
+      );
+      const apiUrl = apiUrlMeta?.getAttribute('content') ?? undefined;
 
       return {
         tagName: el.tagName,
@@ -150,6 +155,7 @@ export default defineContentScript({
           : null,
         selector,
         sourceLocation,
+        apiUrl,
       };
     }
 
