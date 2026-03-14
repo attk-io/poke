@@ -13,4 +13,9 @@ export default defineConfig({
   vite: () => ({
     plugins: [tailwindcss()],
   }),
+  webExt: {
+    startUrls: process.env.WXT_START_URL
+      ? [process.env.WXT_START_URL]
+      : undefined,
+  },
 });
