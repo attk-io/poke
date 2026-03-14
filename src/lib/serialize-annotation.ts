@@ -17,6 +17,21 @@ function escapeYaml(value: string): string {
   return value;
 }
 
+export type AnnotationStatus = 'open' | 'complete' | 'canceled';
+export type AnnotationType = 'bug' | 'enhancement';
+
+export interface AnnotationMeta {
+  status: AnnotationStatus;
+  type: AnnotationType;
+  prompt: string;
+}
+
+export const DEFAULT_ANNOTATION_META: AnnotationMeta = {
+  status: 'open',
+  type: 'bug',
+  prompt: '',
+};
+
 export interface AnnotationFieldToggles {
   source: boolean;
   projectRoot: boolean;
@@ -60,6 +75,7 @@ export function serializeAnnotation(
   filename: string,
   fields: AnnotationFieldToggles,
   createdAt?: string,
+  meta?: AnnotationMeta,
 ): string {
   const timestamp = createdAt ?? new Date().toISOString();
 
@@ -70,8 +86,14 @@ export function serializeAnnotation(
     `version: ${ANNOTATION_VERSION}`,
     `id: ${escapeYaml(filename)}`,
     `created_at: ${timestamp}`,
+    `status: ${meta?.status ?? DEFAULT_ANNOTATION_META.status}`,
+    `type: ${meta?.type ?? DEFAULT_ANNOTATION_META.type}`,
     `tag_name: ${element.tagName.toLowerCase()}`,
   ];
+
+  if (meta?.prompt) {
+    lines.push(`prompt: ${escapeYaml(meta.prompt)}`);
+  }
 
   if (disabledFields.length > 0) {
     lines.push(`disabled_fields:`);

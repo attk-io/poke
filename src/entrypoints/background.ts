@@ -2,6 +2,7 @@ import type { CapturedElement } from './content';
 
 let capturedElement: CapturedElement | null = null;
 let reinspectAnnotationId: string | null = null;
+let reinspectHistory: unknown[] | null = null;
 
 export default defineBackground(() => {
   browser.runtime.onMessage.addListener(
@@ -15,6 +16,7 @@ export default defineBackground(() => {
         apiUrl?: string;
         projectRoot?: string;
         id?: string;
+        history?: unknown[];
       },
       _sender,
       sendResponse,
@@ -122,11 +124,14 @@ export default defineBackground(() => {
           });
       } else if (message.type === 'set-reinspect-id') {
         reinspectAnnotationId = message.id ?? null;
+        reinspectHistory = (message.history as unknown[]) ?? null;
         sendResponse({ ok: true });
       } else if (message.type === 'get-reinspect-id') {
         const id = reinspectAnnotationId;
+        const history = reinspectHistory;
         reinspectAnnotationId = null; // consume once
-        sendResponse(id);
+        reinspectHistory = null;
+        sendResponse({ id, history });
       } else if (message.type === 'save-annotation') {
         const { targetDir, filename, content, apiUrl } = message;
         if (!apiUrl || !targetDir || !filename || !content) {

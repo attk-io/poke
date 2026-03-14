@@ -8,7 +8,7 @@ import { SendConfirmPage } from './pages/SendConfirmPage';
 
 export default function App() {
   const [pageState, setPageState] = useState<PageState>({ page: 'start' });
-  const [_history, setHistory] = useState<PageState[]>([]);
+  const [history, setHistory] = useState<PageState[]>([]);
   const [pageConfig, setPageConfig] = useState<PageConfig>({
     apiUrl: null,
     projectRoot: null,
@@ -47,16 +47,21 @@ export default function App() {
       .sendMessage({ type: 'get-captured-element' })
       .then((data: CapturedElement | null) => {
         if (data) {
-          // Check if we have a pending annotation ID from a re-inspect
+          // Check if we have a pending reinspect state (annotation ID + history)
           void browser.runtime
             .sendMessage({ type: 'get-reinspect-id' })
-            .then((id: string | null) => {
-              navigate({
-                page: 'detail',
-                element: data,
-                annotationId: id ?? undefined,
-              });
-            })
+            .then(
+              (result: { id: string | null; history: PageState[] | null }) => {
+                if (result.history) {
+                  setHistory(result.history);
+                }
+                setPageState({
+                  page: 'detail',
+                  element: data,
+                  annotationId: result.id ?? undefined,
+                });
+              },
+            )
             .catch(() => {
               navigate({ page: 'detail', element: data });
             });
@@ -74,13 +79,12 @@ export default function App() {
   }
 
   function handleReinspect(annotationId?: string) {
-    // Store the annotation ID so we can restore it after re-inspect
-    if (annotationId) {
-      void browser.runtime.sendMessage({
-        type: 'set-reinspect-id',
-        id: annotationId,
-      });
-    }
+    // Store the annotation ID and history so we can restore navigation after re-inspect
+    void browser.runtime.sendMessage({
+      type: 'set-reinspect-id',
+      id: annotationId ?? null,
+      history: [...history, pageState],
+    });
     void browser.runtime
       .sendMessage({ type: 'activate-inspector' })
       .then(() => {

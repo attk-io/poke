@@ -8,8 +8,12 @@ import { generateCodename } from '@/lib/generate-codename';
 import {
   serializeAnnotation,
   DEFAULT_FIELD_TOGGLES,
+  DEFAULT_ANNOTATION_META,
   type AnnotationFieldToggles,
   type AnnotationFieldKey,
+  type AnnotationMeta,
+  type AnnotationStatus,
+  type AnnotationType,
 } from '@/lib/serialize-annotation';
 import {
   migrateAnnotation,
@@ -174,6 +178,9 @@ export function DetailPage({
   const [fields, setFields] = useState<AnnotationFieldToggles>({
     ...DEFAULT_FIELD_TOGGLES,
   });
+  const [meta, setMeta] = useState<AnnotationMeta>({
+    ...DEFAULT_ANNOTATION_META,
+  });
   const needsLoad = !element && !!initialAnnotationId;
   const configMissing =
     needsLoad && (!pageConfig.apiUrl || !pageConfig.projectRoot);
@@ -211,6 +218,15 @@ export function DetailPage({
         setData(annotationToDetail(migrated));
         setFields(getTogglesFromFrontmatter(migrated.frontmatter));
         setCreatedAt((migrated.frontmatter.created_at as string) ?? undefined);
+        setMeta({
+          status:
+            (migrated.frontmatter.status as AnnotationStatus) ??
+            DEFAULT_ANNOTATION_META.status,
+          type:
+            (migrated.frontmatter.type as AnnotationType) ??
+            DEFAULT_ANNOTATION_META.type,
+          prompt: (migrated.frontmatter.prompt as string) ?? '',
+        });
         setLoadStatus('loaded');
       })
       .catch((err: unknown) => {
@@ -242,7 +258,13 @@ export function DetailPage({
 
     const codename = annotationId ?? generateCodename();
     const captured = detailToCapturedElement(data, apiUrl);
-    const content = serializeAnnotation(captured, codename, fields, createdAt);
+    const content = serializeAnnotation(
+      captured,
+      codename,
+      fields,
+      createdAt,
+      meta,
+    );
     const targetDir = `${projectRoot}/.devinspector/annotations`;
 
     void browser.runtime
@@ -377,6 +399,73 @@ export function DetailPage({
           Error: {saveMessage}
         </div>
       )}
+
+      {/* Details section */}
+      <h2 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+        Details
+      </h2>
+
+      <div className="mb-3 flex gap-3">
+        <div className="flex-1">
+          <label className="mb-1 block text-xs font-medium text-muted-foreground">
+            Status
+          </label>
+          <select
+            className="w-full rounded border border-input bg-background px-2 py-1.5 text-sm shadow-sm focus:outline-none focus:ring-1 focus:ring-ring"
+            value={meta.status}
+            onChange={(e) =>
+              setMeta((prev) => ({
+                ...prev,
+                status: e.target.value as AnnotationStatus,
+              }))
+            }
+          >
+            <option value="open">Open</option>
+            <option value="complete">Complete</option>
+            <option value="canceled">Canceled</option>
+          </select>
+        </div>
+        <div className="flex-1">
+          <label className="mb-1 block text-xs font-medium text-muted-foreground">
+            Type
+          </label>
+          <select
+            className="w-full rounded border border-input bg-background px-2 py-1.5 text-sm shadow-sm focus:outline-none focus:ring-1 focus:ring-ring"
+            value={meta.type}
+            onChange={(e) =>
+              setMeta((prev) => ({
+                ...prev,
+                type: e.target.value as AnnotationType,
+              }))
+            }
+          >
+            <option value="bug">Bug</option>
+            <option value="enhancement">Enhancement</option>
+          </select>
+        </div>
+      </div>
+
+      <div className="mb-3">
+        <label className="mb-1 block text-xs font-medium text-muted-foreground">
+          Prompt
+        </label>
+        <textarea
+          className="w-full rounded border border-input bg-background px-2 py-1.5 text-sm shadow-sm placeholder:text-muted-foreground/60 focus:outline-none focus:ring-1 focus:ring-ring"
+          rows={3}
+          placeholder="Describe the issue or change you want — e.g. 'The hover state on this button doesn't match the design'"
+          value={meta.prompt}
+          onChange={(e) =>
+            setMeta((prev) => ({ ...prev, prompt: e.target.value }))
+          }
+        />
+      </div>
+
+      <hr className="my-4 border-border" />
+
+      {/* Element Data section */}
+      <h2 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+        Element Data
+      </h2>
 
       {/* Source location */}
       <div className="mb-3">
