@@ -14,6 +14,8 @@ export type AnnotationSummary = {
   sourceLine?: number;
   componentName?: string;
   createdAt: string;
+  status?: string;
+  type?: string;
 };
 
 export type AnnotationDetail = AnnotationSummary & {

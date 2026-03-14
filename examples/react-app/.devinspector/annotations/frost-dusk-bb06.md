@@ -2,7 +2,7 @@
 version: 2
 id: frost-dusk-bb06
 created_at: 2026-03-14T23:01:33.365Z
-status: open
+status: canceled
 type: bug
 tag_name: h1
 disabled_fields:

@@ -26,7 +26,83 @@ function toSummary(raw: RawAnnotation): AnnotationSummary {
     sourceLine: source?.line != null ? Number(source.line) : undefined,
     componentName: source?.component as string | undefined,
     createdAt: (fm.created_at as string) ?? '',
+    status: (fm.status as string) ?? 'open',
+    type: (fm.type as string) ?? undefined,
   };
+}
+
+function StatusBadge({ status }: { status: string }) {
+  if (status === 'complete') {
+    return (
+      <span className="inline-flex items-center rounded-full border border-purple-300 bg-purple-50 px-1.5 py-0.5 text-[10px] font-medium text-purple-700 dark:border-purple-700 dark:bg-purple-950 dark:text-purple-300">
+        Complete
+      </span>
+    );
+  }
+  if (status === 'canceled') {
+    return (
+      <span className="inline-flex items-center rounded-full border border-gray-300 bg-gray-50 px-1.5 py-0.5 text-[10px] font-medium text-gray-600 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-400">
+        Canceled
+      </span>
+    );
+  }
+  return (
+    <span className="inline-flex items-center rounded-full border border-green-300 bg-green-50 px-1.5 py-0.5 text-[10px] font-medium text-green-700 dark:border-green-700 dark:bg-green-950 dark:text-green-300">
+      Open
+    </span>
+  );
+}
+
+function TypeBadge({ type }: { type: string }) {
+  if (type === 'enhancement') {
+    return (
+      <span className="inline-flex items-center rounded-full border border-blue-300 bg-blue-50 px-1.5 py-0.5 text-[10px] font-medium text-blue-700 dark:border-blue-700 dark:bg-blue-950 dark:text-blue-300">
+        Enhancement
+      </span>
+    );
+  }
+  return (
+    <span className="inline-flex items-center rounded-full border border-red-300 bg-red-50 px-1.5 py-0.5 text-[10px] font-medium text-red-700 dark:border-red-700 dark:bg-red-950 dark:text-red-300">
+      Bug
+    </span>
+  );
+}
+
+function AnnotationCard({
+  annotation,
+  onSelect,
+}: {
+  annotation: AnnotationSummary;
+  onSelect: (id: string) => void;
+}) {
+  return (
+    <button
+      className="w-full rounded border border-border bg-card px-3 py-2 text-left transition-colors hover:bg-accent"
+      onClick={() => onSelect(annotation.id)}
+    >
+      <div className="flex items-center justify-between">
+        <span className="text-sm font-medium">{annotation.id}</span>
+        <span className="text-xs text-muted-foreground">
+          &lt;{annotation.tagName}&gt;
+        </span>
+      </div>
+      <div className="mt-1 flex items-center gap-1.5">
+        <StatusBadge status={annotation.status ?? 'open'} />
+        {annotation.type && <TypeBadge type={annotation.type} />}
+      </div>
+      {annotation.sourceFile && (
+        <div className="mt-1 text-xs text-muted-foreground">
+          {annotation.sourceFile}
+          {annotation.sourceLine != null && `:${annotation.sourceLine}`}
+        </div>
+      )}
+      {annotation.createdAt && (
+        <div className="mt-0.5 text-xs text-muted-foreground">
+          {new Date(annotation.createdAt).toLocaleDateString()}
+        </div>
+      )}
+    </button>
+  );
 }
 
 export function IndexPage({ pageConfig, onBack, onSelect }: IndexPageProps) {
@@ -63,6 +139,16 @@ export function IndexPage({ pageConfig, onBack, onSelect }: IndexPageProps) {
       });
   }, [pageConfig.apiUrl, pageConfig.projectRoot]);
 
+  const sortedByNewest = [...annotations].sort(
+    (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+  );
+  const openAnnotations = sortedByNewest.filter(
+    (a) => !a.status || a.status === 'open',
+  );
+  const completedAnnotations = sortedByNewest.filter(
+    (a) => a.status === 'complete' || a.status === 'canceled',
+  );
+
   return (
     <div className="w-[400px] p-4">
       <div className="mb-3 flex items-center gap-1.5">
@@ -93,32 +179,40 @@ export function IndexPage({ pageConfig, onBack, onSelect }: IndexPageProps) {
       )}
 
       {status === 'loaded' && annotations.length > 0 && (
-        <div className="max-h-80 space-y-1.5 overflow-y-auto">
-          {annotations.map((a) => (
-            <button
-              key={a.id}
-              className="w-full rounded border border-border bg-card px-3 py-2 text-left transition-colors hover:bg-accent"
-              onClick={() => onSelect(a.id)}
-            >
-              <div className="flex items-center justify-between">
-                <span className="text-sm font-medium">{a.id}</span>
-                <span className="text-xs text-muted-foreground">
-                  &lt;{a.tagName}&gt;
-                </span>
+        <div className="max-h-80 space-y-4 overflow-y-auto">
+          {openAnnotations.length > 0 && (
+            <div>
+              <h2 className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                Open
+              </h2>
+              <div className="space-y-1.5">
+                {openAnnotations.map((a) => (
+                  <AnnotationCard
+                    key={a.id}
+                    annotation={a}
+                    onSelect={onSelect}
+                  />
+                ))}
               </div>
-              {a.sourceFile && (
-                <div className="mt-0.5 text-xs text-muted-foreground">
-                  {a.sourceFile}
-                  {a.sourceLine != null && `:${a.sourceLine}`}
-                </div>
-              )}
-              {a.createdAt && (
-                <div className="mt-0.5 text-xs text-muted-foreground">
-                  {new Date(a.createdAt).toLocaleDateString()}
-                </div>
-              )}
-            </button>
-          ))}
+            </div>
+          )}
+
+          {completedAnnotations.length > 0 && (
+            <div>
+              <h2 className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                Closed
+              </h2>
+              <div className="space-y-1.5">
+                {completedAnnotations.map((a) => (
+                  <AnnotationCard
+                    key={a.id}
+                    annotation={a}
+                    onSelect={onSelect}
+                  />
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       )}
     </div>
