@@ -5,7 +5,7 @@ import reactPlugin from 'eslint-plugin-react';
 import reactHooksPlugin from 'eslint-plugin-react-hooks';
 
 export default defineConfig(
-  { ignores: ['dist/', 'src-tauri/', 'src/routeTree.gen.ts'] },
+  { ignores: ['dist/', '.output/', '.wxt/'] },
 
   // Presets
   eslint.configs.recommended,
@@ -54,18 +54,7 @@ export default defineConfig(
         },
       ],
       'react/prop-types': 'off',
-      '@typescript-eslint/only-throw-error': [
-        'error',
-        {
-          allow: [
-            {
-              from: 'package',
-              package: '@tanstack/router-core',
-              name: 'Redirect',
-            },
-          ],
-        },
-      ],
+      '@typescript-eslint/only-throw-error': 'error',
     },
   },
 
