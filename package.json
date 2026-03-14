@@ -1,6 +1,10 @@
 {
   "name": "devinspector",
   "private": true,
+  "workspaces": [
+    "packages/*",
+    "examples/*"
+  ],
   "version": "0.1.0",
   "type": "module",
   "scripts": {
@@ -13,7 +17,8 @@
     "fmt": "prettier --write .",
     "lint": "eslint src/",
     "postinstall": "wxt prepare",
-    "prepare": "husky"
+    "prepare": "husky",
+    "example:react": "bun --filter @devinspector/example-react dev"
   },
   "dependencies": {
     "class-variance-authority": "^0.7.1",

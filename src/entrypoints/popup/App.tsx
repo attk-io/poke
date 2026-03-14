@@ -58,24 +58,23 @@ export default function App() {
       </div>
 
       {/* Source location */}
-      {element.sourceLocation && (
-        <div className="mb-3">
-          <label className="mb-1 block text-xs font-medium text-muted-foreground">
-            Source
-          </label>
-          <div className="rounded border border-blue-200 bg-blue-50 px-2 py-1.5 dark:border-blue-800 dark:bg-blue-950">
-            <code className="text-sm text-blue-900 dark:text-blue-100">
-              {element.sourceLocation.fileName}:
-              {element.sourceLocation.lineNumber}
-            </code>
-            {element.sourceLocation.componentName !== 'Unknown' && (
+      <div className="mb-3">
+        <label className="mb-1 block text-xs font-medium text-muted-foreground">
+          Source
+        </label>
+        <div className="rounded border border-blue-200 bg-blue-50 px-2 py-1.5 dark:border-blue-800 dark:bg-blue-950">
+          <code className="text-sm text-blue-900 dark:text-blue-100">
+            {element.sourceLocation?.fileName}:
+            {element.sourceLocation?.lineNumber}
+          </code>
+          {element.sourceLocation &&
+            element.sourceLocation.componentName !== 'Unknown' && (
               <div className="mt-0.5 text-xs text-blue-600 dark:text-blue-400">
-                in &lt;{element.sourceLocation.componentName}&gt;
+                in &lt;{element.sourceLocation?.componentName}&gt;
               </div>
             )}
-          </div>
         </div>
-      )}
+      </div>
 
       {/* Project root */}
       <div className="mb-3">
@@ -90,7 +89,7 @@ export default function App() {
       {/* Unique CSS selector */}
       <div className="mb-3">
         <label className="mb-1 block text-xs font-medium text-muted-foreground">
-          Selector
+          Element Query Selector
         </label>
         <code className="block rounded bg-muted px-2 py-1 text-sm break-all">
           {element.selector}
@@ -148,16 +147,15 @@ export default function App() {
       )}
 
       {/* Text content */}
-      {element.textContent && (
-        <div className="mb-3">
-          <label className="mb-1 block text-xs font-medium text-muted-foreground">
-            Text Content
-          </label>
-          <p className="rounded bg-muted px-2 py-1 text-xs break-all">
-            {element.textContent}
-          </p>
-        </div>
-      )}
+
+      <div className="mb-3">
+        <label className="mb-1 block text-xs font-medium text-muted-foreground">
+          Text Content
+        </label>
+        <p className="rounded bg-muted px-2 py-1 text-xs break-all">
+          {element.textContent}
+        </p>
+      </div>
 
       {/* Bounding rect */}
       <div className="mb-3">
