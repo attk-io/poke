@@ -1,9 +1,13 @@
 import { useEffect, useState } from 'react';
 import { ArrowLeft, Crosshair } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Switch } from '@/components/ui/switch';
 import type { CapturedElement } from '../content';
 import { generateCodename } from '@/lib/generate-codename';
-import { serializeAnnotation } from '@/lib/serialize-annotation';
+import {
+  serializeAnnotation,
+  type AnnotationFieldToggles,
+} from '@/lib/serialize-annotation';
 
 export default function App() {
   const [element, setElement] = useState<CapturedElement | null>(null);
@@ -11,6 +15,21 @@ export default function App() {
     'idle' | 'saving' | 'saved' | 'error'
   >('idle');
   const [saveMessage, setSaveMessage] = useState('');
+  const [fields, setFields] = useState<AnnotationFieldToggles>({
+    source: true,
+    projectRoot: true,
+    selector: true,
+    ancestors: false,
+    siblings: false,
+    attributes: false,
+    textContent: false,
+    boundingRect: false,
+    outerHTML: false,
+  });
+
+  function toggleField(key: keyof AnnotationFieldToggles) {
+    setFields((prev) => ({ ...prev, [key]: !prev[key] }));
+  }
 
   useEffect(() => {
     browser.runtime
@@ -55,7 +74,7 @@ export default function App() {
     setSaveMessage('');
 
     const codename = generateCodename();
-    const content = serializeAnnotation(element, codename);
+    const content = serializeAnnotation(element, codename, fields);
     const targetDir = `${projectRoot}/.devinspector/annotations`;
 
     void browser.runtime
@@ -158,123 +177,187 @@ export default function App() {
 
       {/* Source location */}
       <div className="mb-3">
-        <label className="mb-1 block text-xs font-medium text-muted-foreground">
+        <label className="mb-1 flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+          <Switch
+            size="sm"
+            checked={fields.source}
+            onCheckedChange={() => toggleField('source')}
+          />
           Source
         </label>
-        <div className="rounded border border-blue-200 bg-blue-50 px-2 py-1.5 dark:border-blue-800 dark:bg-blue-950">
-          <code className="text-sm text-blue-900 dark:text-blue-100">
-            {element.sourceLocation?.fileName}:
-            {element.sourceLocation?.lineNumber}
-          </code>
-          {element.sourceLocation &&
-            element.sourceLocation.componentName !== 'Unknown' && (
-              <div className="mt-0.5 text-xs text-blue-600 dark:text-blue-400">
-                in &lt;{element.sourceLocation?.componentName}&gt;
-              </div>
-            )}
-        </div>
+        {fields.source && (
+          <div className="rounded border border-blue-200 bg-blue-50 px-2 py-1.5 dark:border-blue-800 dark:bg-blue-950">
+            <code className="text-sm text-blue-900 dark:text-blue-100">
+              {element.sourceLocation?.fileName}:
+              {element.sourceLocation?.lineNumber}
+            </code>
+            {element.sourceLocation &&
+              element.sourceLocation.componentName !== 'Unknown' && (
+                <div className="mt-0.5 text-xs text-blue-600 dark:text-blue-400">
+                  in &lt;{element.sourceLocation?.componentName}&gt;
+                </div>
+              )}
+          </div>
+        )}
       </div>
 
       {/* Project root */}
       <div className="mb-3">
-        <label className="mb-1 block text-xs font-medium text-muted-foreground">
+        <label className="mb-1 flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+          <Switch
+            size="sm"
+            checked={fields.projectRoot}
+            onCheckedChange={() => toggleField('projectRoot')}
+          />
           Project Root
         </label>
-        <code className="block rounded bg-muted px-2 py-1 text-sm break-all">
-          {element.sourceLocation?.projectRoot ?? 'Unknown'}
-        </code>
+        {fields.projectRoot && (
+          <code className="block rounded bg-muted px-2 py-1 text-sm break-all">
+            {element.sourceLocation?.projectRoot ?? 'Unknown'}
+          </code>
+        )}
       </div>
 
       {/* Unique CSS selector */}
       <div className="mb-3">
-        <label className="mb-1 block text-xs font-medium text-muted-foreground">
+        <label className="mb-1 flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+          <Switch
+            size="sm"
+            checked={fields.selector}
+            onCheckedChange={() => toggleField('selector')}
+          />
           Element Query Selector
         </label>
-        <code className="block rounded bg-muted px-2 py-1 text-sm break-all">
-          {element.selector}
-        </code>
+        {fields.selector && (
+          <code className="block rounded bg-muted px-2 py-1 text-sm break-all">
+            {element.selector}
+          </code>
+        )}
       </div>
 
       {/* Ancestor breadcrumb */}
       <div className="mb-3">
-        <label className="mb-1 block text-xs font-medium text-muted-foreground">
+        <label className="mb-1 flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+          <Switch
+            size="sm"
+            checked={fields.ancestors}
+            onCheckedChange={() => toggleField('ancestors')}
+          />
           Ancestors
         </label>
-        <code className="block rounded bg-muted px-2 py-1 text-xs break-all">
-          {ancestors}
-        </code>
+        {fields.ancestors && (
+          <code className="block rounded bg-muted px-2 py-1 text-xs break-all">
+            {ancestors}
+          </code>
+        )}
       </div>
 
       {/* Siblings */}
       {(element.previousSibling || element.nextSibling) && (
         <div className="mb-3">
-          <label className="mb-1 block text-xs font-medium text-muted-foreground">
+          <label className="mb-1 flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+            <Switch
+              size="sm"
+              checked={fields.siblings}
+              onCheckedChange={() => toggleField('siblings')}
+            />
             Siblings
           </label>
-          <div className="rounded bg-muted px-2 py-1 text-xs">
-            {element.previousSibling && (
-              <div>
-                <span className="text-muted-foreground">prev: </span>
-                <code>{formatSibling(element.previousSibling)}</code>
-              </div>
-            )}
-            {element.nextSibling && (
-              <div>
-                <span className="text-muted-foreground">next: </span>
-                <code>{formatSibling(element.nextSibling)}</code>
-              </div>
-            )}
-          </div>
+          {fields.siblings && (
+            <div className="rounded bg-muted px-2 py-1 text-xs">
+              {element.previousSibling && (
+                <div>
+                  <span className="text-muted-foreground">prev: </span>
+                  <code>{formatSibling(element.previousSibling)}</code>
+                </div>
+              )}
+              {element.nextSibling && (
+                <div>
+                  <span className="text-muted-foreground">next: </span>
+                  <code>{formatSibling(element.nextSibling)}</code>
+                </div>
+              )}
+            </div>
+          )}
         </div>
       )}
 
       {/* Attributes */}
       {Object.keys(element.attributes).length > 0 && (
         <div className="mb-3">
-          <label className="mb-1 block text-xs font-medium text-muted-foreground">
+          <label className="mb-1 flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+            <Switch
+              size="sm"
+              checked={fields.attributes}
+              onCheckedChange={() => toggleField('attributes')}
+            />
             Attributes
           </label>
-          <div className="rounded bg-muted px-2 py-1 text-xs">
-            {Object.entries(element.attributes).map(([key, value]) => (
-              <div key={key} className="flex gap-1">
-                <span className="font-medium">{key}:</span>
-                <span className="break-all text-muted-foreground">{value}</span>
-              </div>
-            ))}
-          </div>
+          {fields.attributes && (
+            <div className="rounded bg-muted px-2 py-1 text-xs">
+              {Object.entries(element.attributes).map(([key, value]) => (
+                <div key={key} className="flex gap-1">
+                  <span className="font-medium">{key}:</span>
+                  <span className="break-all text-muted-foreground">
+                    {value}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       )}
 
       {/* Text content */}
-
       <div className="mb-3">
-        <label className="mb-1 block text-xs font-medium text-muted-foreground">
+        <label className="mb-1 flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+          <Switch
+            size="sm"
+            checked={fields.textContent}
+            onCheckedChange={() => toggleField('textContent')}
+          />
           Text Content
         </label>
-        <p className="rounded bg-muted px-2 py-1 text-xs break-all">
-          {element.textContent}
-        </p>
+        {fields.textContent && (
+          <p className="rounded bg-muted px-2 py-1 text-xs break-all">
+            {element.textContent}
+          </p>
+        )}
       </div>
 
       {/* Bounding rect */}
       <div className="mb-3">
-        <label className="mb-1 block text-xs font-medium text-muted-foreground">
+        <label className="mb-1 flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+          <Switch
+            size="sm"
+            checked={fields.boundingRect}
+            onCheckedChange={() => toggleField('boundingRect')}
+          />
           Bounding Rect
         </label>
-        <code className="block rounded bg-muted px-2 py-1 text-xs">
-          {element.rect.width.toFixed(0)}x{element.rect.height.toFixed(0)} @ (
-          {element.rect.x.toFixed(0)}, {element.rect.y.toFixed(0)})
-        </code>
+        {fields.boundingRect && (
+          <code className="block rounded bg-muted px-2 py-1 text-xs">
+            {element.rect.width.toFixed(0)}x{element.rect.height.toFixed(0)} @ (
+            {element.rect.x.toFixed(0)}, {element.rect.y.toFixed(0)})
+          </code>
+        )}
       </div>
 
       {/* outerHTML */}
       <div>
-        <label className="mb-1 block text-xs font-medium text-muted-foreground">
+        <label className="mb-1 flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+          <Switch
+            size="sm"
+            checked={fields.outerHTML}
+            onCheckedChange={() => toggleField('outerHTML')}
+          />
           outerHTML
         </label>
-        <pre className="max-h-40 overflow-auto rounded bg-muted px-2 py-1 text-xs break-all whitespace-pre-wrap">
-          {element.outerHTML}
-        </pre>
+        {fields.outerHTML && (
+          <pre className="max-h-40 overflow-auto rounded bg-muted px-2 py-1 text-xs break-all whitespace-pre-wrap">
+            {element.outerHTML}
+          </pre>
+        )}
       </div>
     </div>
   );
