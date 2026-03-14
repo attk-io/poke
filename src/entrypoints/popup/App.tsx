@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { ArrowLeft, Crosshair } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import type { CapturedElement } from '../content';
 import { generateCodename } from '@/lib/generate-codename';
@@ -26,6 +27,12 @@ export default function App() {
       .then(() => {
         window.close();
       });
+  }
+
+  function handleCancel() {
+    setElement(null);
+    setSaveStatus('idle');
+    setSaveMessage('');
   }
 
   function handleReinspect() {
@@ -83,7 +90,8 @@ export default function App() {
           it.
         </p>
         <Button onClick={handleInspect} className="w-full">
-          Inspect Element
+          <Crosshair className="size-4" />
+          Inspect element
         </Button>
       </div>
     );
@@ -94,7 +102,18 @@ export default function App() {
   return (
     <div className="w-[400px] p-4">
       <div className="mb-3 flex items-center justify-between">
-        <h1 className="text-lg font-semibold">DevInspector</h1>
+        <div className="flex items-center gap-1.5">
+          <Button
+            variant="ghost"
+            size="icon"
+            className="size-7"
+            onClick={handleCancel}
+            title="Back"
+          >
+            <ArrowLeft className="size-4" />
+          </Button>
+          <h1 className="text-lg font-semibold">DevInspector</h1>
+        </div>
         <div className="flex gap-1.5">
           <Button
             variant="outline"
@@ -115,8 +134,13 @@ export default function App() {
           >
             {saveStatus === 'saving' ? 'Saving...' : 'Save'}
           </Button>
-          <Button variant="outline" size="sm" onClick={handleReinspect}>
-            Re-inspect
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleReinspect}
+            title="Re-inspect"
+          >
+            <Crosshair className="size-4" />
           </Button>
         </div>
       </div>
