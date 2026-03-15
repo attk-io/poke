@@ -232,8 +232,7 @@ $RECYCLE.BIN/
 # Windows shortcuts
 *.lnk
 
-### WXT ###
-.output/
-.wxt/
+### Build outputs ###
+packages/*/dist/
 
 # End of https://www.toptal.com/developers/gitignore/api/windows,macos,linux,node,rust,typescript

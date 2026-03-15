@@ -1,0 +1,14 @@
+{
+  "name": "@devinspector/react",
+  "version": "0.1.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/babel-plugin.js"
+  },
+  "peerDependencies": {
+    "@babel/core": "^7.29.0"
+  },
+  "devDependencies": {
+    "@babel/plugin-syntax-jsx": "^7.28.6"
+  }
+}
