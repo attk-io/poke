@@ -2,7 +2,7 @@
 version: 2
 id: shadow-cipher-26f0
 created_at: 2026-03-14T23:42:29.900Z
-status: open
+status: complete
 type: bug
 tag_name: p
 prompt: 'Just testing this out: repeat back the details I sent in this prompt.'

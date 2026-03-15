@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, Settings } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import type { PageConfig, AnnotationSummary } from '../types';
 
@@ -7,6 +7,7 @@ type IndexPageProps = {
   pageConfig: PageConfig;
   onBack: () => void;
   onSelect: (id: string) => void;
+  onSettings: () => void;
 };
 
 type RawAnnotation = {
@@ -105,7 +106,12 @@ function AnnotationCard({
   );
 }
 
-export function IndexPage({ pageConfig, onBack, onSelect }: IndexPageProps) {
+export function IndexPage({
+  pageConfig,
+  onBack,
+  onSelect,
+  onSettings,
+}: IndexPageProps) {
   const [annotations, setAnnotations] = useState<AnnotationSummary[]>([]);
   const configMissing = !pageConfig.apiUrl || !pageConfig.projectRoot;
   const [status, setStatus] = useState<'loading' | 'loaded' | 'error'>(
@@ -162,6 +168,15 @@ export function IndexPage({ pageConfig, onBack, onSelect }: IndexPageProps) {
           <ArrowLeft className="size-4" />
         </Button>
         <h1 className="text-lg font-semibold">Annotations</h1>
+        <Button
+          variant="ghost"
+          size="icon"
+          className="ml-auto size-7"
+          onClick={onSettings}
+          title="Settings"
+        >
+          <Settings className="size-4" />
+        </Button>
       </div>
 
       {status === 'loading' && (

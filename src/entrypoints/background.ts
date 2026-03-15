@@ -18,6 +18,7 @@ export default defineBackground(() => {
         projectRoot?: string;
         id?: string;
         history?: unknown[];
+        settings?: Record<string, unknown>;
       },
       _sender,
       sendResponse,
@@ -141,6 +142,56 @@ export default defineBackground(() => {
         reinspectAnnotationId = null; // consume once
         reinspectHistory = null;
         sendResponse({ id, history });
+      } else if (message.type === 'get-settings') {
+        const { apiUrl, projectRoot } = message;
+        if (!apiUrl || !projectRoot) {
+          sendResponse({ ok: false, error: 'Missing apiUrl or projectRoot' });
+          return true;
+        }
+        fetch(
+          `${apiUrl}/get-settings?projectRoot=${encodeURIComponent(projectRoot)}`,
+        )
+          .then((res) => {
+            const ct = res.headers.get('content-type') || '';
+            if (!ct.includes('application/json')) {
+              throw new Error(
+                'Dev server did not return JSON — restart the dev server to load the updated plugin',
+              );
+            }
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            return res.json();
+          })
+          .then((data: unknown) => sendResponse(data))
+          .catch((err: unknown) => {
+            sendResponse({ ok: false, error: String(err) });
+          });
+      } else if (message.type === 'save-settings') {
+        const { apiUrl, projectRoot } = message;
+        if (!apiUrl || !projectRoot) {
+          sendResponse({ ok: false, error: 'Missing apiUrl or projectRoot' });
+          return true;
+        }
+        fetch(`${apiUrl}/save-settings`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            projectRoot,
+            settings: message.settings,
+          }),
+        })
+          .then((res) => {
+            const ct = res.headers.get('content-type') || '';
+            if (!ct.includes('application/json')) {
+              throw new Error(
+                'Dev server did not return JSON — restart the dev server to load the updated plugin',
+              );
+            }
+            return res.json();
+          })
+          .then((data: unknown) => sendResponse(data))
+          .catch((err: unknown) => {
+            sendResponse({ ok: false, error: String(err) });
+          });
       } else if (message.type === 'save-annotation') {
         const { targetDir, filename, content, apiUrl } = message;
         if (!apiUrl || !targetDir || !filename || !content) {

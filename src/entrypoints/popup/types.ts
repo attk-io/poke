@@ -4,7 +4,8 @@ export type PageState =
   | { page: 'start' }
   | { page: 'detail'; element?: CapturedElement; annotationId?: string }
   | { page: 'index' }
-  | { page: 'send-confirm'; annotationId: string };
+  | { page: 'send-confirm'; annotationId: string }
+  | { page: 'settings' };
 
 export type AnnotationSummary = {
   id: string;

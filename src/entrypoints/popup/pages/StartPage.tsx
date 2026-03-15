@@ -1,4 +1,4 @@
-import { Crosshair, FileText } from 'lucide-react';
+import { Crosshair, FileText, Settings } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import type { PageConfig } from '../types';
 
@@ -6,16 +6,34 @@ type StartPageProps = {
   pageConfig: PageConfig;
   onInspect: () => void;
   onAnnotations: () => void;
+  onSettings: () => void;
 };
 
 export function StartPage({
   pageConfig,
   onInspect,
   onAnnotations,
+  onSettings,
 }: StartPageProps) {
   return (
     <div className="w-[400px] p-4">
-      <h1 className="mb-3 text-lg font-semibold">DevInspector</h1>
+      <div className="mb-3 flex items-center justify-between">
+        <h1 className="text-lg font-semibold">DevInspector</h1>
+        <Button
+          variant="ghost"
+          size="icon"
+          className="size-7"
+          onClick={onSettings}
+          disabled={pageConfig.apiUrl === null}
+          title={
+            pageConfig.apiUrl === null
+              ? 'DevInspector plugin not detected'
+              : 'Settings'
+          }
+        >
+          <Settings className="size-4" />
+        </Button>
+      </div>
       <p className="mb-4 text-sm text-muted-foreground">
         Click the button below, then click any element on the page to inspect
         it.

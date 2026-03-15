@@ -5,6 +5,7 @@ import { StartPage } from './pages/StartPage';
 import { IndexPage } from './pages/IndexPage';
 import { DetailPage } from './pages/DetailPage';
 import { SendConfirmPage } from './pages/SendConfirmPage';
+import { SettingsPage } from './pages/SettingsPage';
 
 function navReducer(state: NavState, action: NavAction): NavState {
   switch (action.type) {
@@ -123,6 +124,9 @@ export default function App() {
           onAnnotations={() =>
             dispatch({ type: 'navigate', to: { page: 'index' } })
           }
+          onSettings={() =>
+            dispatch({ type: 'navigate', to: { page: 'settings' } })
+          }
         />
       );
 
@@ -154,6 +158,9 @@ export default function App() {
               to: { page: 'detail', annotationId: id },
             })
           }
+          onSettings={() =>
+            dispatch({ type: 'navigate', to: { page: 'settings' } })
+          }
         />
       );
 
@@ -161,6 +168,14 @@ export default function App() {
       return (
         <SendConfirmPage
           annotationId={pageState.annotationId}
+          pageConfig={pageConfig}
+          onBack={() => dispatch({ type: 'go_back' })}
+        />
+      );
+
+    case 'settings':
+      return (
+        <SettingsPage
           pageConfig={pageConfig}
           onBack={() => dispatch({ type: 'go_back' })}
         />

@@ -19,7 +19,7 @@ export default function App() {
           <h1>First Section</h1>
         </head>
         <p>This is the first paragraph.</p>
-        <p>This is the second paragraph.</p>
+        <p style={{ color: 'red' }}>This is the second paragraph.</p>
       </section>
       <section>
         <head>

@@ -119,18 +119,20 @@ function escapeForAppleScript(str: string): string {
   return str.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
 }
 
-function loadSettings(projectRoot: string): { terminal: 'terminal' | 'iterm' } {
-  const defaults = { terminal: 'terminal' as const };
+const SETTINGS_DEFAULTS = { terminal: '/Applications/Terminal.app' };
+
+function loadSettings(projectRoot: string): { terminal: string } {
   try {
     const settingsPath = path.join(projectRoot, '.devinspector', 'settings.json');
     const raw = fs.readFileSync(settingsPath, 'utf-8');
     const parsed = JSON.parse(raw);
-    if (parsed.terminal === 'iterm') {
-      return { terminal: 'iterm' };
-    }
-    return defaults;
+    return {
+      terminal: typeof parsed.terminal === 'string' && parsed.terminal
+        ? parsed.terminal
+        : SETTINGS_DEFAULTS.terminal,
+    };
   } catch {
-    return defaults;
+    return { ...SETTINGS_DEFAULTS };
   }
 }
 
@@ -195,13 +197,15 @@ function buildPromptFromAnnotation(
 function launchInTerminal(
   workDir: string,
   prompt: string,
-  terminal: 'terminal' | 'iterm',
+  terminal: string,
 ): Promise<void> {
   const shellCmd = `cd '${escapeForShell(workDir)}' && echo '${escapeForShell(prompt)}' | claude`;
   const escapedCmd = escapeForAppleScript(shellCmd);
 
+  const appName = path.basename(terminal, '.app');
+
   let script: string;
-  if (terminal === 'iterm') {
+  if (appName.toLowerCase() === 'iterm') {
     script = [
       'tell application "iTerm"',
       '  activate',
@@ -213,11 +217,24 @@ function launchInTerminal(
       '  end tell',
       'end tell',
     ].join('\n');
-  } else {
+  } else if (appName.toLowerCase() === 'terminal') {
     script = [
       'tell application "Terminal"',
       '  activate',
       `  do script "${escapedCmd}"`,
+      'end tell',
+    ].join('\n');
+  } else {
+    // Generic fallback: activate the app and use System Events to type the command
+    const escapedAppName = escapeForAppleScript(appName);
+    script = [
+      `tell application "${escapedAppName}"`,
+      '  activate',
+      'end tell',
+      'delay 0.5',
+      'tell application "System Events"',
+      `  keystroke "${escapedCmd}"`,
+      '  key code 36',
       'end tell',
     ].join('\n');
   }
@@ -407,6 +424,61 @@ const unplugin = createUnplugin((options?: PluginOptions) => {
 
                 res.statusCode = 200;
                 res.end(JSON.stringify({ ok: true, path: filePath }));
+              } catch (err) {
+                res.statusCode = 500;
+                res.end(JSON.stringify({ ok: false, error: String(err) }));
+              }
+            });
+            return;
+          }
+
+          // Get settings
+          if (req.method === 'GET' && req.url?.startsWith('/devinspector/get-settings')) {
+            res.setHeader('Access-Control-Allow-Origin', '*');
+            res.setHeader('Content-Type', 'application/json');
+
+            try {
+              const parsed = new URL(req.url, 'http://localhost');
+              const root = parsed.searchParams.get('projectRoot') || '';
+              if (!root) {
+                res.statusCode = 400;
+                res.end(JSON.stringify({ ok: false, error: 'Missing projectRoot query parameter' }));
+                return;
+              }
+
+              const settings = loadSettings(root);
+              res.statusCode = 200;
+              res.end(JSON.stringify({ settings, defaults: SETTINGS_DEFAULTS }));
+            } catch (err) {
+              res.statusCode = 500;
+              res.end(JSON.stringify({ ok: false, error: String(err) }));
+            }
+            return;
+          }
+
+          // Save settings
+          if (req.method === 'POST' && req.url === '/devinspector/save-settings') {
+            let body = '';
+            req.on('data', (chunk: string) => { body += chunk; });
+            req.on('end', () => {
+              res.setHeader('Access-Control-Allow-Origin', '*');
+              res.setHeader('Content-Type', 'application/json');
+
+              try {
+                const { projectRoot: root, settings } = JSON.parse(body);
+                if (!root || !settings) {
+                  res.statusCode = 400;
+                  res.end(JSON.stringify({ ok: false, error: 'Missing projectRoot or settings' }));
+                  return;
+                }
+
+                const settingsDir = path.join(root, '.devinspector');
+                fs.mkdirSync(settingsDir, { recursive: true });
+                const settingsPath = path.join(settingsDir, 'settings.json');
+                fs.writeFileSync(settingsPath, JSON.stringify(settings, null, 2), 'utf-8');
+
+                res.statusCode = 200;
+                res.end(JSON.stringify({ ok: true }));
               } catch (err) {
                 res.statusCode = 500;
                 res.end(JSON.stringify({ ok: false, error: String(err) }));
