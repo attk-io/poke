@@ -1,10 +1,10 @@
 ---
 version: 2
 id: shadow-cipher-26f0
-created_at: 2026-03-14T23:19:17.995Z
+created_at: 2026-03-14T23:42:29.900Z
 status: open
 type: bug
-tag_name: h1
+tag_name: p
 disabled_fields:
   - ancestors
   - siblings
@@ -12,22 +12,22 @@ disabled_fields:
   - textContent
   - boundingRect
   - outerHTML
-selector: h1
+selector: 'section:nth-of-type(1) > p:nth-of-type(1)'
 source:
   file: src/App.jsx
-  line: 15
+  line: 21
   component: Unknown
   project_root: /Users/christiannaths/Projects/attk/devinspector/examples/react-app
 attributes:
-  data-source: 'src/App.jsx:15'
-text_content: DevInspector React Example
-rect: { x: 40, y: 61.4375, width: 1120, height: 38 }
+  data-source: 'src/App.jsx:21'
+text_content: This is the first paragraph.
+rect: { x: 40, y: 120.875, width: 1120, height: 19 }
 ancestors:
+  - section
   - main
   - div
-  - body
-next_sibling: section
-outer_html: '<h1 data-source="src/App.jsx:15">DevInspector React Example</h1>'
+next_sibling: p
+outer_html: '<p data-source="src/App.jsx:21">This is the first paragraph.</p>'
 ---
 
 <!-- Developer Notes -->
