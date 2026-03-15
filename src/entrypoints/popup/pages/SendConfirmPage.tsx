@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { ArrowLeft, Send } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { ClaudeOptionsControls } from '@/components/ClaudeOptionsControls';
+import { CLAUDE_DEFAULTS, type ClaudeOptions } from '@/lib/claude-options';
 import type { PageConfig } from '../types';
 import {
   type AnnotationFieldToggles,
@@ -129,6 +131,9 @@ export function SendConfirmPage({
   const [meta, setMeta] = useState<AnnotationMeta>({
     ...DEFAULT_ANNOTATION_META,
   });
+  const [claudeOptions, setClaudeOptions] = useState<ClaudeOptions>({
+    ...CLAUDE_DEFAULTS,
+  });
 
   const configMissing = !pageConfig.apiUrl || !pageConfig.projectRoot;
 
@@ -147,6 +152,39 @@ export function SendConfirmPage({
   const annotationFilePath = pageConfig.projectRoot
     ? `${pageConfig.projectRoot}/.devinspector/annotations/${annotationId}.md`
     : null;
+
+  // Load settings defaults for claude options
+  useEffect(() => {
+    if (!pageConfig.apiUrl || !pageConfig.projectRoot) return;
+
+    void browser.runtime
+      .sendMessage({
+        type: 'get-settings',
+        apiUrl: pageConfig.apiUrl,
+        projectRoot: pageConfig.projectRoot,
+      })
+      .then(
+        (
+          data:
+            | {
+                settings: { terminal: string; claude?: ClaudeOptions };
+                defaults: { terminal: string };
+              }
+            | { ok: false; error: string },
+        ) => {
+          if ('ok' in data && data.ok === false) return;
+          const result = data as {
+            settings: { terminal: string; claude?: ClaudeOptions };
+          };
+          if (result.settings.claude) {
+            setClaudeOptions({ ...CLAUDE_DEFAULTS, ...result.settings.claude });
+          }
+        },
+      )
+      .catch(() => {
+        // Settings load failure is non-fatal — defaults are fine
+      });
+  }, [pageConfig.apiUrl, pageConfig.projectRoot]);
 
   // Load annotation data
   useEffect(() => {
@@ -196,6 +234,7 @@ export function SendConfirmPage({
         type: 'launch-claude',
         apiUrl: pageConfig.apiUrl,
         annotationFilePath,
+        claudeOptions,
       })
       .then((data: { ok: boolean; message?: string; error?: string }) => {
         if (data.ok) {
@@ -439,6 +478,19 @@ export function SendConfirmPage({
           </pre>
         </div>
       )}
+
+      <hr className="my-4 border-border" />
+
+      {/* Claude Code Options */}
+      <h2 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+        Claude Code Options
+      </h2>
+      <div className="mb-4">
+        <ClaudeOptionsControls
+          options={claudeOptions}
+          onChange={setClaudeOptions}
+        />
+      </div>
 
       {/* Send status messages */}
       {sendStatus === 'sent' && (

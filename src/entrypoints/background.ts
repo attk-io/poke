@@ -15,6 +15,7 @@ export default defineBackground(() => {
         content?: string;
         apiUrl?: string;
         annotationFilePath?: string;
+        claudeOptions?: Record<string, unknown>;
         projectRoot?: string;
         id?: string;
         history?: unknown[];
@@ -115,7 +116,7 @@ export default defineBackground(() => {
             sendResponse({ ok: false, error: String(err) });
           });
       } else if (message.type === 'launch-claude') {
-        const { apiUrl, annotationFilePath } = message;
+        const { apiUrl, annotationFilePath, claudeOptions } = message;
         if (!apiUrl) {
           sendResponse({ ok: false, error: 'Missing apiUrl' });
           return true;
@@ -125,6 +126,7 @@ export default defineBackground(() => {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             annotationFilePath: annotationFilePath ?? null,
+            claudeOptions: claudeOptions ?? null,
           }),
         })
           .then((res) => res.json())

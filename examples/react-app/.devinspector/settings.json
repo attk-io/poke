@@ -1,3 +1,17 @@
 {
-  "terminal": "/Applications/iTerm.app"
+  "terminal": "/Applications/iTerm.app",
+  "claude": {
+    "model": "",
+    "continue": false,
+    "dangerouslySkipPermissions": true,
+    "resume": {
+      "enabled": false,
+      "sessionId": ""
+    },
+    "worktree": {
+      "enabled": false,
+      "name": ""
+    },
+    "claudeFlags": ""
+  }
 }

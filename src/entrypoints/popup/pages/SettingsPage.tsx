@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { ClaudeOptionsControls } from '@/components/ClaudeOptionsControls';
+import { CLAUDE_DEFAULTS, type ClaudeOptions } from '@/lib/claude-options';
 import type { PageConfig } from '../types';
 
 type SettingsPageProps = {
@@ -11,6 +13,9 @@ type SettingsPageProps = {
 export function SettingsPage({ pageConfig, onBack }: SettingsPageProps) {
   const [terminal, setTerminal] = useState('');
   const [defaultTerminal, setDefaultTerminal] = useState('');
+  const [claudeOptions, setClaudeOptions] = useState<ClaudeOptions>({
+    ...CLAUDE_DEFAULTS,
+  });
   const configMissing = !pageConfig.apiUrl || !pageConfig.projectRoot;
 
   const [loadStatus, setLoadStatus] = useState<'loading' | 'loaded' | 'error'>(
@@ -38,7 +43,7 @@ export function SettingsPage({ pageConfig, onBack }: SettingsPageProps) {
         (
           data:
             | {
-                settings: { terminal: string };
+                settings: { terminal: string; claude?: ClaudeOptions };
                 defaults: { terminal: string };
               }
             | { ok: false; error: string },
@@ -49,11 +54,14 @@ export function SettingsPage({ pageConfig, onBack }: SettingsPageProps) {
             return;
           }
           const result = data as {
-            settings: { terminal: string };
+            settings: { terminal: string; claude?: ClaudeOptions };
             defaults: { terminal: string };
           };
           setTerminal(result.settings.terminal);
           setDefaultTerminal(result.defaults.terminal);
+          if (result.settings.claude) {
+            setClaudeOptions({ ...CLAUDE_DEFAULTS, ...result.settings.claude });
+          }
           setLoadStatus('loaded');
         },
       )
@@ -62,6 +70,13 @@ export function SettingsPage({ pageConfig, onBack }: SettingsPageProps) {
         setLoadError(String(err));
       });
   }, [pageConfig.apiUrl, pageConfig.projectRoot]);
+
+  function clearSaveStatus() {
+    if (saveStatus === 'saved' || saveStatus === 'error') {
+      setSaveStatus('idle');
+      setSaveMessage('');
+    }
+  }
 
   function handleSave() {
     if (!pageConfig.apiUrl || !pageConfig.projectRoot) return;
@@ -74,7 +89,7 @@ export function SettingsPage({ pageConfig, onBack }: SettingsPageProps) {
         type: 'save-settings',
         apiUrl: pageConfig.apiUrl,
         projectRoot: pageConfig.projectRoot,
-        settings: { terminal },
+        settings: { terminal, claude: claudeOptions },
       })
       .then((data: { ok: boolean; error?: string }) => {
         if (data.ok) {
@@ -145,15 +160,23 @@ export function SettingsPage({ pageConfig, onBack }: SettingsPageProps) {
           value={terminal}
           onChange={(e) => {
             setTerminal(e.target.value);
-            if (saveStatus === 'saved' || saveStatus === 'error') {
-              setSaveStatus('idle');
-              setSaveMessage('');
-            }
+            clearSaveStatus();
           }}
         />
         <p className="mt-1 text-xs text-muted-foreground">
           Full path to the terminal app (e.g. /Applications/iTerm.app)
         </p>
+      </div>
+
+      <div className="mb-4">
+        <h2 className="mb-2 text-sm font-semibold">Claude Code Options</h2>
+        <ClaudeOptionsControls
+          options={claudeOptions}
+          onChange={(opts) => {
+            setClaudeOptions(opts);
+            clearSaveStatus();
+          }}
+        />
       </div>
 
       {saveStatus === 'saved' && (

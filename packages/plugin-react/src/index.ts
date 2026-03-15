@@ -119,9 +119,62 @@ function escapeForAppleScript(str: string): string {
   return str.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
 }
 
-const SETTINGS_DEFAULTS = { terminal: '/Applications/Terminal.app' };
+type ClaudeOptions = {
+  model: string;
+  continue: boolean;
+  dangerouslySkipPermissions: boolean;
+  resume: { enabled: boolean; sessionId: string };
+  worktree: { enabled: boolean; name: string };
+  claudeFlags: string;
+};
 
-function loadSettings(projectRoot: string): { terminal: string } {
+const CLAUDE_DEFAULTS: ClaudeOptions = {
+  model: '',
+  continue: false,
+  dangerouslySkipPermissions: false,
+  resume: { enabled: false, sessionId: '' },
+  worktree: { enabled: false, name: '' },
+  claudeFlags: '',
+};
+
+const SETTINGS_DEFAULTS = {
+  terminal: '/Applications/Terminal.app',
+  claude: { ...CLAUDE_DEFAULTS },
+};
+
+function parseClaudeOptions(raw: unknown): ClaudeOptions {
+  if (typeof raw !== 'object' || raw === null) return { ...CLAUDE_DEFAULTS };
+  const obj = raw as Record<string, unknown>;
+  return {
+    model: typeof obj.model === 'string' ? obj.model : CLAUDE_DEFAULTS.model,
+    continue: obj.continue === true,
+    dangerouslySkipPermissions: obj.dangerouslySkipPermissions === true,
+    resume:
+      typeof obj.resume === 'object' && obj.resume !== null
+        ? {
+            enabled: (obj.resume as Record<string, unknown>).enabled === true,
+            sessionId:
+              typeof (obj.resume as Record<string, unknown>).sessionId === 'string'
+                ? ((obj.resume as Record<string, unknown>).sessionId as string)
+                : CLAUDE_DEFAULTS.resume.sessionId,
+          }
+        : { ...CLAUDE_DEFAULTS.resume },
+    worktree:
+      typeof obj.worktree === 'object' && obj.worktree !== null
+        ? {
+            enabled: (obj.worktree as Record<string, unknown>).enabled === true,
+            name:
+              typeof (obj.worktree as Record<string, unknown>).name === 'string'
+                ? ((obj.worktree as Record<string, unknown>).name as string)
+                : CLAUDE_DEFAULTS.worktree.name,
+          }
+        : { ...CLAUDE_DEFAULTS.worktree },
+    claudeFlags:
+      typeof obj.claudeFlags === 'string' ? obj.claudeFlags : CLAUDE_DEFAULTS.claudeFlags,
+  };
+}
+
+function loadSettings(projectRoot: string): { terminal: string; claude: ClaudeOptions } {
   try {
     const settingsPath = path.join(projectRoot, '.devinspector', 'settings.json');
     const raw = fs.readFileSync(settingsPath, 'utf-8');
@@ -130,10 +183,37 @@ function loadSettings(projectRoot: string): { terminal: string } {
       terminal: typeof parsed.terminal === 'string' && parsed.terminal
         ? parsed.terminal
         : SETTINGS_DEFAULTS.terminal,
+      claude: parseClaudeOptions(parsed.claude),
     };
   } catch {
-    return { ...SETTINGS_DEFAULTS };
+    return { terminal: SETTINGS_DEFAULTS.terminal, claude: { ...CLAUDE_DEFAULTS } };
   }
+}
+
+function buildFlags(options: ClaudeOptions): string {
+  const parts: string[] = [];
+
+  if (options.model) {
+    parts.push(`--model ${options.model}`);
+  }
+  if (options.continue) {
+    parts.push('--continue');
+  }
+  if (options.dangerouslySkipPermissions) {
+    parts.push('--dangerously-skip-permissions');
+  }
+  if (options.resume.enabled && options.resume.sessionId.trim()) {
+    parts.push(`--resume ${options.resume.sessionId.trim()}`);
+  }
+  if (options.worktree.enabled) {
+    const name = options.worktree.name.trim();
+    parts.push(name ? `--worktree ${name}` : '--worktree');
+  }
+  if (options.claudeFlags.trim()) {
+    parts.push(options.claudeFlags.trim());
+  }
+
+  return parts.join(' ');
 }
 
 function buildPromptFromAnnotation(
@@ -198,8 +278,10 @@ function launchInTerminal(
   workDir: string,
   prompt: string,
   terminal: string,
+  flags: string,
 ): Promise<void> {
-  const shellCmd = `cd '${escapeForShell(workDir)}' && echo '${escapeForShell(prompt)}' | claude`;
+  const claude = flags ? `claude ${flags}` : 'claude';
+  const shellCmd = `cd '${escapeForShell(workDir)}' && echo '${escapeForShell(prompt)}' | ${claude}`;
   const escapedCmd = escapeForAppleScript(shellCmd);
 
   const appName = path.basename(terminal, '.app');
@@ -362,7 +444,7 @@ const unplugin = createUnplugin((options?: PluginOptions) => {
               res.setHeader('Content-Type', 'application/json');
 
               try {
-                const { annotationFilePath } = JSON.parse(body);
+                const { annotationFilePath, claudeOptions } = JSON.parse(body);
                 if (!annotationFilePath) {
                   res.statusCode = 400;
                   res.end(JSON.stringify({ ok: false, error: 'Missing annotationFilePath' }));
@@ -383,8 +465,12 @@ const unplugin = createUnplugin((options?: PluginOptions) => {
 
                 const settings = loadSettings(workDir);
                 const prompt = buildPromptFromAnnotation(frontmatter, annotationBody, annotationFilePath);
+                const effectiveOptions = claudeOptions
+                  ? parseClaudeOptions(claudeOptions)
+                  : settings.claude;
+                const flags = buildFlags(effectiveOptions);
 
-                launchInTerminal(workDir, prompt, settings.terminal)
+                launchInTerminal(workDir, prompt, settings.terminal, flags)
                   .then(() => {
                     res.statusCode = 200;
                     res.end(JSON.stringify({ ok: true, message: 'Launched Claude Code' }));
