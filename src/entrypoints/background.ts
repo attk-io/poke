@@ -49,7 +49,9 @@ export default defineBackground(() => {
         }
         sendResponse({ ok: true });
       } else if (message.type === 'get-captured-element') {
-        sendResponse(capturedElement);
+        const element = capturedElement;
+        capturedElement = null; // consume once
+        sendResponse(element);
       } else if (message.type === 'get-page-config') {
         browser.tabs.query({ active: true, currentWindow: true }).then(
           (tabs) => {

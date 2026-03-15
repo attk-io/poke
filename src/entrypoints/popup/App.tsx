@@ -1,35 +1,42 @@
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useReducer, useState } from 'react';
 import type { CapturedElement } from '../content';
-import type { PageState, PageConfig } from './types';
+import type { PageState, PageConfig, NavState, NavAction } from './types';
 import { StartPage } from './pages/StartPage';
 import { IndexPage } from './pages/IndexPage';
 import { DetailPage } from './pages/DetailPage';
 import { SendConfirmPage } from './pages/SendConfirmPage';
 
+function navReducer(state: NavState, action: NavAction): NavState {
+  switch (action.type) {
+    case 'navigate':
+      return {
+        current: action.to,
+        history: [...state.history, state.current],
+      };
+    case 'go_back': {
+      if (state.history.length === 0) return state;
+      const newHistory = [...state.history];
+      const previous = newHistory.pop()!;
+      return { current: previous, history: newHistory };
+    }
+    case 'restore':
+      return { current: action.current, history: action.history };
+  }
+}
+
+const initialNav: NavState = {
+  current: { page: 'start' },
+  history: [],
+};
+
 export default function App() {
-  const [pageState, setPageState] = useState<PageState>({ page: 'start' });
-  const [history, setHistory] = useState<PageState[]>([]);
+  const [nav, dispatch] = useReducer(navReducer, initialNav);
   const [pageConfig, setPageConfig] = useState<PageConfig>({
     apiUrl: null,
     projectRoot: null,
   });
 
-  const navigate = useCallback((newState: PageState) => {
-    setPageState((current) => {
-      setHistory((prev) => [...prev, current]);
-      return newState;
-    });
-  }, []);
-
-  const goBack = useCallback(() => {
-    setHistory((prev) => {
-      if (prev.length === 0) return prev;
-      const newHistory = [...prev];
-      const previous = newHistory.pop()!;
-      setPageState(previous);
-      return newHistory;
-    });
-  }, []);
+  const pageState = nav.current;
 
   // Fetch page config on mount
   useEffect(() => {
@@ -53,22 +60,37 @@ export default function App() {
             .then(
               (result: { id: string | null; history: PageState[] | null }) => {
                 if (result.history) {
-                  setHistory(result.history);
+                  // Reinspect path: restore saved history
+                  dispatch({
+                    type: 'restore',
+                    current: {
+                      page: 'detail',
+                      element: data,
+                      annotationId: result.id ?? undefined,
+                    },
+                    history: result.history,
+                  });
+                } else {
+                  // Fresh capture path: seed history with start page
+                  dispatch({
+                    type: 'restore',
+                    current: { page: 'detail', element: data },
+                    history: [{ page: 'start' }],
+                  });
                 }
-                setPageState({
-                  page: 'detail',
-                  element: data,
-                  annotationId: result.id ?? undefined,
-                });
               },
             )
             .catch(() => {
-              navigate({ page: 'detail', element: data });
+              dispatch({
+                type: 'restore',
+                current: { page: 'detail', element: data },
+                history: [{ page: 'start' }],
+              });
             });
         }
       })
       .catch(() => {});
-  }, [navigate]);
+  }, []);
 
   function handleInspect() {
     void browser.runtime
@@ -83,7 +105,7 @@ export default function App() {
     void browser.runtime.sendMessage({
       type: 'set-reinspect-id',
       id: annotationId ?? null,
-      history: [...history, pageState],
+      history: nav.history,
     });
     void browser.runtime
       .sendMessage({ type: 'activate-inspector' })
@@ -98,7 +120,9 @@ export default function App() {
         <StartPage
           pageConfig={pageConfig}
           onInspect={handleInspect}
-          onAnnotations={() => navigate({ page: 'index' })}
+          onAnnotations={() =>
+            dispatch({ type: 'navigate', to: { page: 'index' } })
+          }
         />
       );
 
@@ -108,9 +132,14 @@ export default function App() {
           element={pageState.element}
           annotationId={pageState.annotationId}
           pageConfig={pageConfig}
-          onBack={goBack}
+          onBack={() => dispatch({ type: 'go_back' })}
           onReinspect={handleReinspect}
-          onSend={(id) => navigate({ page: 'send-confirm', annotationId: id })}
+          onSend={(id) =>
+            dispatch({
+              type: 'navigate',
+              to: { page: 'send-confirm', annotationId: id },
+            })
+          }
         />
       );
 
@@ -118,8 +147,13 @@ export default function App() {
       return (
         <IndexPage
           pageConfig={pageConfig}
-          onBack={goBack}
-          onSelect={(id) => navigate({ page: 'detail', annotationId: id })}
+          onBack={() => dispatch({ type: 'go_back' })}
+          onSelect={(id) =>
+            dispatch({
+              type: 'navigate',
+              to: { page: 'detail', annotationId: id },
+            })
+          }
         />
       );
 
@@ -128,7 +162,7 @@ export default function App() {
         <SendConfirmPage
           annotationId={pageState.annotationId}
           pageConfig={pageConfig}
-          onBack={goBack}
+          onBack={() => dispatch({ type: 'go_back' })}
         />
       );
   }

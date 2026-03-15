@@ -27,3 +27,13 @@ export type PageConfig = {
   apiUrl: string | null;
   projectRoot: string | null;
 };
+
+export type NavState = {
+  current: PageState;
+  history: PageState[];
+};
+
+export type NavAction =
+  | { type: 'navigate'; to: PageState }
+  | { type: 'go_back' }
+  | { type: 'restore'; current: PageState; history: PageState[] };
