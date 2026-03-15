@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { execFile } from 'node:child_process';
 import { createUnplugin } from 'unplugin';
 import babelPlugin from './babel-plugin.js';
 
@@ -110,6 +111,125 @@ function unquoteYaml(value: string): string {
   return value;
 }
 
+function escapeForShell(str: string): string {
+  return str.replace(/'/g, "'\\''");
+}
+
+function escapeForAppleScript(str: string): string {
+  return str.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+}
+
+function loadSettings(projectRoot: string): { terminal: 'terminal' | 'iterm' } {
+  const defaults = { terminal: 'terminal' as const };
+  try {
+    const settingsPath = path.join(projectRoot, '.devinspector', 'settings.json');
+    const raw = fs.readFileSync(settingsPath, 'utf-8');
+    const parsed = JSON.parse(raw);
+    if (parsed.terminal === 'iterm') {
+      return { terminal: 'iterm' };
+    }
+    return defaults;
+  } catch {
+    return defaults;
+  }
+}
+
+function buildPromptFromAnnotation(
+  frontmatter: Record<string, unknown>,
+  body: string,
+  annotationFilePath: string,
+): string {
+  const disabled = Array.isArray(frontmatter.disabled_fields)
+    ? (frontmatter.disabled_fields as string[])
+    : [];
+  const isEnabled = (field: string) => !disabled.includes(field);
+
+  const source = (frontmatter.source as Record<string, unknown>) || {};
+  const lines: string[] = [
+    'The following is a dev annotation captured from the app.',
+    '',
+  ];
+
+  if (frontmatter.type) lines.push(`- Type: ${frontmatter.type}`);
+  if (source.file) lines.push(`- Source: ${source.file}${source.line ? ':' + source.line : ''}`);
+  if (source.component) lines.push(`- Component: ${source.component}`);
+  if (frontmatter.tag_name) lines.push(`- Element: <${frontmatter.tag_name}>`);
+  if (frontmatter.selector) lines.push(`- Selector: ${frontmatter.selector}`);
+
+  if (isEnabled('ancestors') && Array.isArray(frontmatter.ancestors)) {
+    lines.push(`- Ancestors: ${(frontmatter.ancestors as string[]).join(' > ')}`);
+  }
+  if (isEnabled('siblings')) {
+    const parts: string[] = [];
+    if (frontmatter.previous_sibling) parts.push(`prev=${frontmatter.previous_sibling}`);
+    if (frontmatter.next_sibling) parts.push(`next=${frontmatter.next_sibling}`);
+    if (parts.length) lines.push(`- Siblings: ${parts.join(', ')}`);
+  }
+  if (isEnabled('attributes') && frontmatter.attributes) {
+    const attrs = frontmatter.attributes as Record<string, unknown>;
+    const pairs = Object.entries(attrs).map(([k, v]) => `${k}=${v}`).join(', ');
+    if (pairs) lines.push(`- Attributes: ${pairs}`);
+  }
+  if (isEnabled('textContent') && frontmatter.text_content) {
+    lines.push(`- Text Content: ${frontmatter.text_content}`);
+  }
+  if (isEnabled('outerHTML') && frontmatter.outer_html) {
+    lines.push(`- outerHTML: ${frontmatter.outer_html}`);
+  }
+
+  const prompt = body.replace(/<!--\s*Developer Notes\s*-->/g, '').trim();
+  if (prompt) {
+    lines.push('', "The user's request:", prompt);
+  }
+
+  lines.push(
+    '',
+    'When you have completed this task, update the annotation file at',
+    annotationFilePath,
+    'by changing `status: open` to `status: complete` in the frontmatter.',
+  );
+
+  return lines.join('\n');
+}
+
+function launchInTerminal(
+  workDir: string,
+  prompt: string,
+  terminal: 'terminal' | 'iterm',
+): Promise<void> {
+  const shellCmd = `cd '${escapeForShell(workDir)}' && echo '${escapeForShell(prompt)}' | claude`;
+  const escapedCmd = escapeForAppleScript(shellCmd);
+
+  let script: string;
+  if (terminal === 'iterm') {
+    script = [
+      'tell application "iTerm"',
+      '  activate',
+      '  tell current window',
+      '    create tab with default profile',
+      '    tell current session',
+      `      write text "${escapedCmd}"`,
+      '    end tell',
+      '  end tell',
+      'end tell',
+    ].join('\n');
+  } else {
+    script = [
+      'tell application "Terminal"',
+      '  activate',
+      `  do script "${escapedCmd}"`,
+      'end tell',
+    ].join('\n');
+  }
+
+  return new Promise((resolve, reject) => {
+    execFile('osascript', ['-e', script], (err) => {
+      if (err) reject(err);
+      else resolve();
+    });
+  });
+}
+
 const unplugin = createUnplugin((options?: PluginOptions) => {
   const projectRoot = options?.projectRoot ?? process.cwd();
 
@@ -216,12 +336,51 @@ const unplugin = createUnplugin((options?: PluginOptions) => {
             return;
           }
 
-          // Launch Claude stub
+          // Launch Claude
           if (req.method === 'POST' && req.url === '/devinspector/launch-claude') {
-            res.setHeader('Access-Control-Allow-Origin', '*');
-            res.setHeader('Content-Type', 'application/json');
-            res.statusCode = 200;
-            res.end(JSON.stringify({ ok: true, message: 'Not yet implemented' }));
+            let body = '';
+            req.on('data', (chunk: string) => { body += chunk; });
+            req.on('end', () => {
+              res.setHeader('Access-Control-Allow-Origin', '*');
+              res.setHeader('Content-Type', 'application/json');
+
+              try {
+                const { annotationFilePath } = JSON.parse(body);
+                if (!annotationFilePath) {
+                  res.statusCode = 400;
+                  res.end(JSON.stringify({ ok: false, error: 'Missing annotationFilePath' }));
+                  return;
+                }
+
+                if (!fs.existsSync(annotationFilePath)) {
+                  res.statusCode = 404;
+                  res.end(JSON.stringify({ ok: false, error: 'Annotation file not found' }));
+                  return;
+                }
+
+                const content = fs.readFileSync(annotationFilePath, 'utf-8');
+                const { frontmatter, body: annotationBody } = parseFrontmatter(content);
+
+                const source = (frontmatter.source as Record<string, unknown>) || {};
+                const workDir = (source.project_root as string) || path.dirname(annotationFilePath);
+
+                const settings = loadSettings(workDir);
+                const prompt = buildPromptFromAnnotation(frontmatter, annotationBody, annotationFilePath);
+
+                launchInTerminal(workDir, prompt, settings.terminal)
+                  .then(() => {
+                    res.statusCode = 200;
+                    res.end(JSON.stringify({ ok: true, message: 'Launched Claude Code' }));
+                  })
+                  .catch((err) => {
+                    res.statusCode = 500;
+                    res.end(JSON.stringify({ ok: false, error: String(err) }));
+                  });
+              } catch (err) {
+                res.statusCode = 500;
+                res.end(JSON.stringify({ ok: false, error: String(err) }));
+              }
+            });
             return;
           }
 
