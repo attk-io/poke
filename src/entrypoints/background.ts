@@ -14,6 +14,7 @@ export default defineBackground(() => {
         filename?: string;
         content?: string;
         apiUrl?: string;
+        annotationFilePath?: string;
         projectRoot?: string;
         id?: string;
         history?: unknown[];
@@ -113,12 +114,18 @@ export default defineBackground(() => {
             sendResponse({ ok: false, error: String(err) });
           });
       } else if (message.type === 'launch-claude') {
-        const { apiUrl } = message;
+        const { apiUrl, annotationFilePath } = message;
         if (!apiUrl) {
           sendResponse({ ok: false, error: 'Missing apiUrl' });
           return true;
         }
-        fetch(`${apiUrl}/launch-claude`, { method: 'POST' })
+        fetch(`${apiUrl}/launch-claude`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            annotationFilePath: annotationFilePath ?? null,
+          }),
+        })
           .then((res) => res.json())
           .then((data: unknown) => sendResponse(data))
           .catch((err: unknown) => {

@@ -5,6 +5,7 @@ created_at: 2026-03-14T23:42:29.900Z
 status: open
 type: bug
 tag_name: p
+prompt: 'Just testing this out: repeat back the details I sent in this prompt.'
 disabled_fields:
   - ancestors
   - siblings
