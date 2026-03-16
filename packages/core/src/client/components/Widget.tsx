@@ -1,13 +1,11 @@
-import { Crosshair, FileText, Settings } from 'lucide-react';
+import { Crosshair } from 'lucide-react';
 import { Button } from './ui/button';
 
 type WidgetProps = {
-  onInspect: () => void;
-  onAnnotations: () => void;
-  onSettings: () => void;
+  onOpen: () => void;
 };
 
-export function Widget({ onInspect, onAnnotations, onSettings }: WidgetProps) {
+export function Widget({ onOpen }: WidgetProps) {
   return (
     <div
       style={{ pointerEvents: 'auto' }}
@@ -18,29 +16,11 @@ export function Widget({ onInspect, onAnnotations, onSettings }: WidgetProps) {
         <Button
           variant="ghost"
           size="icon-sm"
-          onClick={onInspect}
-          title="Inspect element"
+          onClick={onOpen}
+          title="Open DevInspector"
           className="hover:text-primary"
         >
           <Crosshair className="size-4" />
-        </Button>
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          onClick={onAnnotations}
-          title="Annotations"
-          className="hover:text-primary"
-        >
-          <FileText className="size-4" />
-        </Button>
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          onClick={onSettings}
-          title="Settings"
-          className="hover:text-primary"
-        >
-          <Settings className="size-4" />
         </Button>
       </div>
     </div>

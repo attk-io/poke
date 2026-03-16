@@ -8,7 +8,6 @@ import type {
 } from './types';
 import { Widget } from './components/Widget';
 import { Drawer } from './components/Drawer';
-import { StartPage } from './pages/StartPage';
 import { IndexPage } from './pages/IndexPage';
 import { DetailPage } from './pages/DetailPage';
 import { SendConfirmPage } from './pages/SendConfirmPage';
@@ -35,7 +34,7 @@ function navReducer(state: NavState, action: NavAction): NavState {
 }
 
 const initialNav: NavState = {
-  current: { page: 'start' },
+  current: { page: 'index' },
   history: [],
 };
 
@@ -56,7 +55,8 @@ function useSystemDarkMode(): boolean {
 
 export default function App() {
   const [nav, dispatch] = useReducer(navReducer, initialNav);
-  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(true);
+  const [inspecting, setInspecting] = useState(false);
   const pageConfig: PageConfig = getPageConfig();
   const pageState = nav.current;
 
@@ -88,43 +88,44 @@ export default function App() {
 
   const handleInspect = useCallback(() => {
     setDrawerOpen(false);
-    activateInspector((element: CapturedElement) => {
-      dispatch({
-        type: 'restore',
-        current: { page: 'detail', element },
-        history: [{ page: 'start' }],
-      });
-      setDrawerOpen(true);
-    });
+    setInspecting(true);
+    activateInspector(
+      (element: CapturedElement) => {
+        setInspecting(false);
+        dispatch({
+          type: 'restore',
+          current: { page: 'detail', element },
+          history: [{ page: 'index' }],
+        });
+        setDrawerOpen(true);
+      },
+      () => {
+        setInspecting(false);
+      },
+    );
   }, []);
 
   function handleReinspect(annotationId?: string) {
     setDrawerOpen(false);
-    activateInspector((element: CapturedElement) => {
-      dispatch({
-        type: 'restore',
-        current: { page: 'detail', element, annotationId },
-        history: nav.history,
-      });
-      setDrawerOpen(true);
-    });
+    setInspecting(true);
+    activateInspector(
+      (element: CapturedElement) => {
+        setInspecting(false);
+        dispatch({
+          type: 'restore',
+          current: { page: 'detail', element, annotationId },
+          history: nav.history,
+        });
+        setDrawerOpen(true);
+      },
+      () => {
+        setInspecting(false);
+      },
+    );
   }
 
   function renderPage() {
     switch (pageState.page) {
-      case 'start':
-        return (
-          <StartPage
-            onInspect={handleInspect}
-            onAnnotations={() =>
-              dispatch({ type: 'navigate', to: { page: 'index' } })
-            }
-            onSettings={() =>
-              dispatch({ type: 'navigate', to: { page: 'settings' } })
-            }
-          />
-        );
-
       case 'detail':
         return (
           <DetailPage
@@ -145,7 +146,11 @@ export default function App() {
       case 'index':
         return (
           <IndexPage
-            onBack={() => dispatch({ type: 'go_back' })}
+            onBack={
+              nav.history.length > 0
+                ? () => dispatch({ type: 'go_back' })
+                : undefined
+            }
             onSelect={(id) =>
               dispatch({
                 type: 'navigate',
@@ -155,6 +160,7 @@ export default function App() {
             onSettings={() =>
               dispatch({ type: 'navigate', to: { page: 'settings' } })
             }
+            onInspect={handleInspect}
           />
         );
 
@@ -181,29 +187,33 @@ export default function App() {
   return (
     <div className={resolvedDark ? 'dark' : ''}>
       {/* Floating widget — bottom right */}
-      <div
-        style={{
-          position: 'fixed',
-          bottom: '16px',
-          right: '16px',
-          zIndex: 1,
-        }}
-      >
-        <Widget
-          onInspect={handleInspect}
-          onAnnotations={() => {
-            dispatch({ type: 'navigate', to: { page: 'index' } });
-            setDrawerOpen(true);
+      {!inspecting && !drawerOpen && (
+        <div
+          style={{
+            position: 'fixed',
+            bottom: '16px',
+            right: '16px',
+            zIndex: 1,
           }}
-          onSettings={() => {
-            dispatch({ type: 'navigate', to: { page: 'settings' } });
-            setDrawerOpen(true);
-          }}
-        />
-      </div>
+        >
+          <Widget
+            onOpen={() => {
+              dispatch({
+                type: 'restore',
+                current: { page: 'index' },
+                history: [],
+              });
+              setDrawerOpen(true);
+            }}
+          />
+        </div>
+      )}
 
       {/* Side drawer */}
-      <Drawer open={drawerOpen} onClose={() => setDrawerOpen(false)}>
+      <Drawer
+        open={drawerOpen && !inspecting}
+        onClose={() => setDrawerOpen(false)}
+      >
         {renderPage()}
       </Drawer>
     </div>

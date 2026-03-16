@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react';
-import { ArrowLeft, Settings } from 'lucide-react';
+import { ArrowLeft, Crosshair, SlidersVertical } from 'lucide-react';
 import { Button } from '../components/ui/button';
 import * as api from '../api';
 import type { AnnotationSummary } from '../types';
 
 type IndexPageProps = {
-  onBack: () => void;
+  onBack?: () => void;
   onSelect: (id: string) => void;
   onSettings: () => void;
+  onInspect: () => void;
 };
 
 type RawAnnotation = {
@@ -117,7 +118,12 @@ function SectionHeading({ children }: { children: React.ReactNode }) {
   );
 }
 
-export function IndexPage({ onBack, onSelect, onSettings }: IndexPageProps) {
+export function IndexPage({
+  onBack,
+  onSelect,
+  onSettings,
+  onInspect,
+}: IndexPageProps) {
   const [annotations, setAnnotations] = useState<AnnotationSummary[]>([]);
   const [status, setStatus] = useState<'loading' | 'loaded' | 'error'>(
     'loading',
@@ -155,24 +161,32 @@ export function IndexPage({ onBack, onSelect, onSettings }: IndexPageProps) {
   return (
     <div className="px-5 py-6">
       <div className="mb-5 flex items-center gap-2">
-        <Button
-          variant="ghost"
-          size="icon"
-          className="size-7 hover:text-primary"
-          onClick={onBack}
-          title="Back"
-        >
-          <ArrowLeft className="size-4" />
-        </Button>
+        {onBack && (
+          <Button
+            variant="ghost"
+            size="icon"
+            className="size-7 hover:text-primary"
+            onClick={onBack}
+            title="Back"
+          >
+            <ArrowLeft className="size-4" />
+          </Button>
+        )}
         <h1 className="font-display text-xl text-foreground">Annotations</h1>
+      </div>
+
+      <div className="mb-5 flex items-center gap-2">
+        <Button onClick={onInspect} className="flex-1">
+          <Crosshair className="size-4" />
+          Inspect Element
+        </Button>
         <Button
-          variant="ghost"
+          variant="outline"
           size="icon"
-          className="ml-auto size-7 hover:text-primary"
           onClick={onSettings}
           title="Settings"
         >
-          <Settings className="size-4" />
+          <SlidersVertical className="size-4" />
         </Button>
       </div>
 

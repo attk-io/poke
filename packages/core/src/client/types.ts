@@ -22,7 +22,6 @@ export type SourceLocation = {
 };
 
 export type PageState =
-  | { page: 'start' }
   | { page: 'detail'; element?: CapturedElement; annotationId?: string }
   | { page: 'index' }
   | { page: 'send-confirm'; annotationId: string }

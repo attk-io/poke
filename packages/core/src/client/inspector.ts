@@ -5,6 +5,7 @@ import { getSourceLocation } from './lib/get-source-location';
 let overlay: HTMLDivElement | null = null;
 let active = false;
 let onCaptureCallback: ((element: CapturedElement) => void) | null = null;
+let onCancelCallback: (() => void) | null = null;
 
 function createOverlay(): HTMLDivElement {
   const el = document.createElement('div');
@@ -62,7 +63,9 @@ function onClick(e: MouseEvent) {
 
 function onKeyDown(e: KeyboardEvent) {
   if (e.key === 'Escape') {
+    const savedCancel = onCancelCallback;
     deactivate();
+    savedCancel?.();
   }
 }
 
@@ -136,10 +139,14 @@ function captureElement(el: Element): CapturedElement {
   };
 }
 
-export function activate(onCapture: (element: CapturedElement) => void) {
+export function activate(
+  onCapture: (element: CapturedElement) => void,
+  onCancel?: () => void,
+) {
   if (active) return;
   active = true;
   onCaptureCallback = onCapture;
+  onCancelCallback = onCancel ?? null;
   overlay = createOverlay();
   document.addEventListener('mousemove', onMouseMove, true);
   document.addEventListener('click', onClick, true);
@@ -151,6 +158,7 @@ export function deactivate() {
   if (!active) return;
   active = false;
   onCaptureCallback = null;
+  onCancelCallback = null;
   document.removeEventListener('mousemove', onMouseMove, true);
   document.removeEventListener('click', onClick, true);
   document.removeEventListener('keydown', onKeyDown, true);
