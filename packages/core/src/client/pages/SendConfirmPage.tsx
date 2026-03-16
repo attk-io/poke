@@ -235,7 +235,7 @@ export function SendConfirmPage({
 
   if (loadStatus === 'loading') {
     return (
-      <div className="px-5 py-6">
+      <div className="overflow-y-auto px-5 py-6">
         <div className="mb-4 flex items-center gap-2">
           <Button
             variant="ghost"
@@ -257,7 +257,7 @@ export function SendConfirmPage({
 
   if (loadStatus === 'error' || !data) {
     return (
-      <div className="px-5 py-6">
+      <div className="overflow-y-auto px-5 py-6">
         <div className="mb-4 flex items-center gap-2">
           <Button
             variant="ghost"
@@ -280,7 +280,7 @@ export function SendConfirmPage({
   const ancestorBreadcrumb = buildAncestorBreadcrumb(data);
 
   return (
-    <div className="px-5 py-6">
+    <div className="overflow-y-auto px-5 py-6">
       <div className="mb-5 flex items-center gap-2">
         <Button
           variant="ghost"

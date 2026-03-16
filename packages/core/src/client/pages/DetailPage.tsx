@@ -289,7 +289,7 @@ export function DetailPage({
 
   if (loadStatus === 'loading') {
     return (
-      <div className="px-5 py-6">
+      <div className="overflow-y-auto px-5 py-6">
         <div className="mb-4 flex items-center gap-2">
           <Button
             variant="ghost"
@@ -309,7 +309,7 @@ export function DetailPage({
 
   if (loadStatus === 'error' || !data) {
     return (
-      <div className="px-5 py-6">
+      <div className="overflow-y-auto px-5 py-6">
         <div className="mb-4 flex items-center gap-2">
           <Button
             variant="ghost"
@@ -330,7 +330,7 @@ export function DetailPage({
   const ancestors = buildAncestorBreadcrumb(data);
 
   return (
-    <div className="px-5 py-6">
+    <div className="overflow-y-auto px-5 py-6">
       <div className="mb-5 flex items-center justify-between">
         <div className="flex items-center gap-2">
           <Button

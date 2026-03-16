@@ -159,23 +159,75 @@ export function IndexPage({
   );
 
   return (
-    <div className="px-5 py-6">
-      <div className="mb-5 flex items-center gap-2">
-        {onBack && (
-          <Button
-            variant="ghost"
-            size="icon"
-            className="size-7 hover:text-primary"
-            onClick={onBack}
-            title="Back"
-          >
-            <ArrowLeft className="size-4" />
-          </Button>
+    <div className="flex h-full flex-col overflow-hidden">
+      <div className="flex-1 overflow-y-auto px-5 pt-6">
+        <div className="mb-5 flex items-center gap-2">
+          {onBack && (
+            <Button
+              variant="ghost"
+              size="icon"
+              className="size-7 hover:text-primary"
+              onClick={onBack}
+              title="Back"
+            >
+              <ArrowLeft className="size-4" />
+            </Button>
+          )}
+          <h1 className="font-display text-xl text-foreground">Annotations</h1>
+        </div>
+
+        {status === 'loading' && (
+          <p className="text-sm text-muted-foreground">Loading...</p>
         )}
-        <h1 className="font-display text-xl text-foreground">Annotations</h1>
+
+        {status === 'error' && (
+          <div className="border-l-2 border-destructive bg-destructive/5 px-3 py-2 text-xs text-destructive">
+            {error}
+          </div>
+        )}
+
+        {status === 'loaded' && annotations.length === 0 && (
+          <p className="py-8 text-center text-sm text-muted-foreground">
+            No annotations yet.
+          </p>
+        )}
+
+        {status === 'loaded' && annotations.length > 0 && (
+          <div className="space-y-5">
+            {openAnnotations.length > 0 && (
+              <div>
+                <SectionHeading>Open</SectionHeading>
+                <div>
+                  {openAnnotations.map((a) => (
+                    <AnnotationCard
+                      key={a.id}
+                      annotation={a}
+                      onSelect={onSelect}
+                    />
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {completedAnnotations.length > 0 && (
+              <div>
+                <SectionHeading>Closed</SectionHeading>
+                <div>
+                  {completedAnnotations.map((a) => (
+                    <AnnotationCard
+                      key={a.id}
+                      annotation={a}
+                      onSelect={onSelect}
+                    />
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
-      <div className="mb-5 flex items-center gap-2">
+      <div className="flex shrink-0 items-center gap-2 border-t border-border px-5 py-4">
         <Button onClick={onInspect} className="flex-1">
           <Crosshair className="size-4" />
           Inspect Element
@@ -189,56 +241,6 @@ export function IndexPage({
           <SlidersVertical className="size-4" />
         </Button>
       </div>
-
-      {status === 'loading' && (
-        <p className="text-sm text-muted-foreground">Loading...</p>
-      )}
-
-      {status === 'error' && (
-        <div className="border-l-2 border-destructive bg-destructive/5 px-3 py-2 text-xs text-destructive">
-          {error}
-        </div>
-      )}
-
-      {status === 'loaded' && annotations.length === 0 && (
-        <p className="py-8 text-center text-sm text-muted-foreground">
-          No annotations yet.
-        </p>
-      )}
-
-      {status === 'loaded' && annotations.length > 0 && (
-        <div className="space-y-5">
-          {openAnnotations.length > 0 && (
-            <div>
-              <SectionHeading>Open</SectionHeading>
-              <div>
-                {openAnnotations.map((a) => (
-                  <AnnotationCard
-                    key={a.id}
-                    annotation={a}
-                    onSelect={onSelect}
-                  />
-                ))}
-              </div>
-            </div>
-          )}
-
-          {completedAnnotations.length > 0 && (
-            <div>
-              <SectionHeading>Closed</SectionHeading>
-              <div>
-                {completedAnnotations.map((a) => (
-                  <AnnotationCard
-                    key={a.id}
-                    annotation={a}
-                    onSelect={onSelect}
-                  />
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
-      )}
     </div>
   );
 }

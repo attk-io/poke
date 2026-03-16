@@ -39,7 +39,7 @@ export function Drawer({ open, onClose, children }: DrawerProps) {
               }
             />
           </div>
-          <div className="flex-1 overflow-y-auto">{children}</div>
+          <div className="flex min-h-0 flex-1 flex-col">{children}</div>
         </SheetContent>
       </Sheet>
     </div>

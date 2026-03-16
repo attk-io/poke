@@ -201,7 +201,7 @@ export function SettingsPage({
 
   if (loadStatus === 'loading') {
     return (
-      <div className="px-5 py-6">
+      <div className="overflow-y-auto px-5 py-6">
         {header}
         <p className="text-sm text-muted-foreground">Loading...</p>
       </div>
@@ -210,7 +210,7 @@ export function SettingsPage({
 
   if (loadStatus === 'error') {
     return (
-      <div className="px-5 py-6">
+      <div className="overflow-y-auto px-5 py-6">
         {header}
         <div className="mb-3 border-l-2 border-destructive bg-destructive/5 px-3 py-2 text-xs text-destructive">
           {loadError}
@@ -220,7 +220,7 @@ export function SettingsPage({
   }
 
   return (
-    <div className="px-5 py-6">
+    <div className="overflow-y-auto px-5 py-6">
       {header}
 
       <SectionHeading>Appearance</SectionHeading>
