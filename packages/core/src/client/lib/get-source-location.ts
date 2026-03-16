@@ -2,7 +2,6 @@ export type SourceLocation = {
   fileName: string;
   lineNumber: number;
   componentName: string;
-  projectRoot: string | null;
 };
 
 type ReactFiber = {
@@ -55,11 +54,6 @@ function parseDataSource(
   return { fileName, lineNumber };
 }
 
-function getProjectRoot(): string | null {
-  const meta = document.querySelector('meta[name="devinspector:project-root"]');
-  return meta?.getAttribute('content') ?? null;
-}
-
 export function getSourceLocation(element: Element): SourceLocation | null {
   let el: Element | null = element;
   while (el) {
@@ -71,7 +65,6 @@ export function getSourceLocation(element: Element): SourceLocation | null {
           fileName: parsed.fileName,
           lineNumber: parsed.lineNumber,
           componentName: findComponentName(el),
-          projectRoot: getProjectRoot(),
         };
       }
     }

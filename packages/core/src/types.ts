@@ -6,12 +6,3 @@ export type ClaudeOptions = {
   worktree: { enabled: boolean; name: string };
   claudeFlags: string;
 };
-
-export const CLAUDE_DEFAULTS: ClaudeOptions = {
-  model: '',
-  continue: false,
-  dangerouslySkipPermissions: false,
-  resume: { enabled: false, sessionId: '' },
-  worktree: { enabled: false, name: '' },
-  claudeFlags: '',
-};

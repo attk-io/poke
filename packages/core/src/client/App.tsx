@@ -3,7 +3,6 @@ import type {
   CapturedElement,
   NavState,
   NavAction,
-  PageConfig,
   ThemePreference,
 } from './types';
 import { Widget } from './components/Widget';
@@ -13,7 +12,7 @@ import { DetailPage } from './pages/DetailPage';
 import { SendConfirmPage } from './pages/SendConfirmPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { activate as activateInspector } from './inspector';
-import { getPageConfig, getSettings } from './api';
+import { getSettings } from './api';
 
 function navReducer(state: NavState, action: NavAction): NavState {
   switch (action.type) {
@@ -57,7 +56,6 @@ export default function App() {
   const [nav, dispatch] = useReducer(navReducer, initialNav);
   const [drawerOpen, setDrawerOpen] = useState(true);
   const [inspecting, setInspecting] = useState(false);
-  const pageConfig: PageConfig = getPageConfig();
   const pageState = nav.current;
 
   const [theme, setTheme] = useState<ThemePreference>('system');
@@ -131,7 +129,6 @@ export default function App() {
           <DetailPage
             element={pageState.element}
             annotationId={pageState.annotationId}
-            pageConfig={pageConfig}
             onBack={() => dispatch({ type: 'go_back' })}
             onReinspect={handleReinspect}
             onSend={(id) =>
@@ -168,7 +165,6 @@ export default function App() {
         return (
           <SendConfirmPage
             annotationId={pageState.annotationId}
-            pageConfig={pageConfig}
             onBack={() => dispatch({ type: 'go_back' })}
           />
         );

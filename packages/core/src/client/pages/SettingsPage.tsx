@@ -1,10 +1,10 @@
-import { useEffect, useState } from 'react';
-import { ArrowLeft, Monitor, Sun, Moon } from 'lucide-react';
+import { useEffect, useState, useRef, useCallback, useMemo } from 'react';
+import { ArrowLeft, Monitor, Sun, Moon, RefreshCw } from 'lucide-react';
 import { Button } from '../components/ui/button';
 import { ClaudeOptionsControls } from '../components/ClaudeOptionsControls';
 import * as api from '../api';
 import type { ClaudeOptions, ThemePreference } from '../types';
-import { CLAUDE_DEFAULTS } from '../types';
+import { debounce } from '../lib/debounce';
 
 type SettingsPageProps = {
   onBack: () => void;
@@ -18,26 +18,6 @@ function SectionHeading({ children }: { children: React.ReactNode }) {
       <span>{children}</span>
       <span className="h-px flex-1 bg-border" />
     </h2>
-  );
-}
-
-function StatusMessage({
-  variant,
-  children,
-}: {
-  variant: 'success' | 'error';
-  children: React.ReactNode;
-}) {
-  return (
-    <div
-      className={`mb-3 border-l-2 px-3 py-2 text-xs ${
-        variant === 'success'
-          ? 'border-primary bg-brand-light/40 text-brand-muted dark:border-primary dark:bg-primary/10 dark:text-primary'
-          : 'border-destructive bg-destructive/5 text-destructive'
-      }`}
-    >
-      {children}
-    </div>
   );
 }
 
@@ -82,27 +62,59 @@ function ThemeToggle({
   );
 }
 
+type SaveIndicator = 'idle' | 'saving' | 'saved' | 'error';
+
 export function SettingsPage({
   onBack,
   theme,
   onThemeChange,
 }: SettingsPageProps) {
   const [terminal, setTerminal] = useState('');
-  const [defaultTerminal, setDefaultTerminal] = useState('');
-  const [claudeOptions, setClaudeOptions] = useState<ClaudeOptions>({
-    ...CLAUDE_DEFAULTS,
-  });
+  const [claudeOptions, setClaudeOptions] = useState<ClaudeOptions | null>(
+    null,
+  );
 
   const [loadStatus, setLoadStatus] = useState<'loading' | 'loaded' | 'error'>(
     'loading',
   );
   const [loadError, setLoadError] = useState('');
-  const [saveStatus, setSaveStatus] = useState<
-    'idle' | 'saving' | 'saved' | 'error'
-  >('idle');
-  const [saveMessage, setSaveMessage] = useState('');
+  const [saveIndicator, setSaveIndicator] = useState<SaveIndicator>('idle');
 
-  useEffect(() => {
+  const themeRef = useRef(theme);
+  themeRef.current = theme;
+  const terminalRef = useRef(terminal);
+  terminalRef.current = terminal;
+  const claudeOptionsRef = useRef(claudeOptions);
+  claudeOptionsRef.current = claudeOptions;
+
+  const persistSettings = useCallback(() => {
+    setSaveIndicator('saving');
+    api
+      .saveSettings({
+        terminal: terminalRef.current,
+        claude: claudeOptionsRef.current,
+        theme: themeRef.current,
+      })
+      .then((data) => {
+        setSaveIndicator(data.ok ? 'saved' : 'error');
+      })
+      .catch(() => {
+        setSaveIndicator('error');
+      });
+  }, []);
+
+  const debouncedSave = useMemo(
+    () => debounce(persistSettings, 1500),
+    [persistSettings],
+  );
+
+  function triggerAutoSave() {
+    setSaveIndicator('idle');
+    debouncedSave();
+  }
+
+  function loadSettingsFromServer() {
+    setLoadStatus('loading');
     api
       .getSettings()
       .then((data: unknown) => {
@@ -112,7 +124,6 @@ export function SettingsPage({
             claude?: ClaudeOptions;
             theme?: ThemePreference;
           };
-          defaults?: { terminal: string };
           ok?: false;
           error?: string;
         };
@@ -122,50 +133,30 @@ export function SettingsPage({
           return;
         }
         setTerminal(d.settings?.terminal ?? '');
-        setDefaultTerminal(d.defaults?.terminal ?? '');
         if (d.settings?.claude) {
-          setClaudeOptions({ ...CLAUDE_DEFAULTS, ...d.settings.claude });
+          setClaudeOptions(d.settings.claude);
+        }
+        if (
+          d.settings?.theme &&
+          (d.settings.theme === 'light' ||
+            d.settings.theme === 'dark' ||
+            d.settings.theme === 'system')
+        ) {
+          onThemeChange(d.settings.theme);
         }
         setLoadStatus('loaded');
+        setSaveIndicator('idle');
       })
       .catch((err: unknown) => {
         setLoadStatus('error');
         setLoadError(String(err));
       });
+  }
+
+  useEffect(() => {
+    loadSettingsFromServer();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-
-  function clearSaveStatus() {
-    if (saveStatus === 'saved' || saveStatus === 'error') {
-      setSaveStatus('idle');
-      setSaveMessage('');
-    }
-  }
-
-  function handleThemeChange(newTheme: ThemePreference) {
-    onThemeChange(newTheme);
-    clearSaveStatus();
-  }
-
-  function handleSave() {
-    setSaveStatus('saving');
-    setSaveMessage('');
-
-    api
-      .saveSettings({ terminal, claude: claudeOptions, theme })
-      .then((data) => {
-        if (data.ok) {
-          setSaveStatus('saved');
-          setSaveMessage('Settings saved');
-        } else {
-          setSaveStatus('error');
-          setSaveMessage(data.error ?? 'Unknown error');
-        }
-      })
-      .catch((err: unknown) => {
-        setSaveStatus('error');
-        setSaveMessage(String(err));
-      });
-  }
 
   const header = (
     <div className="mb-5 flex items-center gap-2">
@@ -178,7 +169,33 @@ export function SettingsPage({
       >
         <ArrowLeft className="size-4" />
       </Button>
-      <h1 className="font-display text-xl text-foreground">Settings</h1>
+      <h1 className="font-display flex-1 text-xl text-foreground">Settings</h1>
+      <Button
+        variant="ghost"
+        size="icon"
+        className="size-7 hover:text-primary"
+        onClick={loadSettingsFromServer}
+        title="Refresh settings from disk"
+      >
+        <RefreshCw className="size-3.5" />
+      </Button>
+      {saveIndicator !== 'idle' && (
+        <span
+          className={`text-[10px] font-medium ${
+            saveIndicator === 'saving'
+              ? 'text-muted-foreground'
+              : saveIndicator === 'saved'
+                ? 'text-primary'
+                : 'text-destructive'
+          }`}
+        >
+          {saveIndicator === 'saving'
+            ? 'Saving...'
+            : saveIndicator === 'saved'
+              ? 'Saved'
+              : 'Error'}
+        </span>
+      )}
     </div>
   );
 
@@ -195,7 +212,9 @@ export function SettingsPage({
     return (
       <div className="px-5 py-6">
         {header}
-        <StatusMessage variant="error">{loadError}</StatusMessage>
+        <div className="mb-3 border-l-2 border-destructive bg-destructive/5 px-3 py-2 text-xs text-destructive">
+          {loadError}
+        </div>
       </div>
     );
   }
@@ -209,7 +228,13 @@ export function SettingsPage({
         <label className="mb-2 block text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
           Theme
         </label>
-        <ThemeToggle value={theme} onChange={handleThemeChange} />
+        <ThemeToggle
+          value={theme}
+          onChange={(newTheme) => {
+            onThemeChange(newTheme);
+            triggerAutoSave();
+          }}
+        />
       </div>
 
       <SectionHeading>Terminal</SectionHeading>
@@ -224,11 +249,11 @@ export function SettingsPage({
           id="terminal-input"
           type="text"
           className="w-full rounded border border-input bg-background px-2.5 py-1.5 text-sm text-foreground transition-colors focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary/30"
-          placeholder={defaultTerminal}
+          placeholder="/Applications/Terminal.app"
           value={terminal}
           onChange={(e) => {
             setTerminal(e.target.value);
-            clearSaveStatus();
+            triggerAutoSave();
           }}
         />
         <p className="mt-1.5 text-xs text-muted-foreground/70">
@@ -238,29 +263,18 @@ export function SettingsPage({
 
       <SectionHeading>Claude Code Options</SectionHeading>
       <div className="mb-5">
-        <ClaudeOptionsControls
-          options={claudeOptions}
-          onChange={(opts) => {
-            setClaudeOptions(opts);
-            clearSaveStatus();
-          }}
-        />
+        {claudeOptions ? (
+          <ClaudeOptionsControls
+            options={claudeOptions}
+            onChange={(opts) => {
+              setClaudeOptions(opts);
+              triggerAutoSave();
+            }}
+          />
+        ) : (
+          <p className="text-xs text-muted-foreground">Loading options...</p>
+        )}
       </div>
-
-      {saveStatus === 'saved' && (
-        <StatusMessage variant="success">{saveMessage}</StatusMessage>
-      )}
-      {saveStatus === 'error' && (
-        <StatusMessage variant="error">{saveMessage}</StatusMessage>
-      )}
-
-      <Button
-        className="w-full"
-        onClick={handleSave}
-        disabled={saveStatus === 'saving'}
-      >
-        {saveStatus === 'saving' ? 'Saving...' : 'Save'}
-      </Button>
     </div>
   );
 }

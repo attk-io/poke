@@ -18,7 +18,6 @@ export type SourceLocation = {
   fileName: string;
   lineNumber: number;
   componentName: string;
-  projectRoot: string | null;
 };
 
 export type PageState =
@@ -44,11 +43,6 @@ export type AnnotationDetail = AnnotationSummary & {
   frontmatter: Record<string, unknown>;
 };
 
-export type PageConfig = {
-  apiUrl: string;
-  projectRoot: string;
-};
-
 export type NavState = {
   current: PageState;
   history: PageState[];
@@ -69,12 +63,3 @@ export type ClaudeOptions = {
 };
 
 export type ThemePreference = 'system' | 'light' | 'dark';
-
-export const CLAUDE_DEFAULTS: ClaudeOptions = {
-  model: '',
-  continue: false,
-  dangerouslySkipPermissions: false,
-  resume: { enabled: false, sessionId: '' },
-  worktree: { enabled: false, name: '' },
-  claudeFlags: '',
-};

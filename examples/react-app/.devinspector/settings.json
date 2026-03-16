@@ -1,5 +1,6 @@
 {
   "terminal": "/Applications/iTerm.app",
+  "theme": "system",
   "claude": {
     "model": "",
     "continue": false,

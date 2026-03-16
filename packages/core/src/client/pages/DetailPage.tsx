@@ -3,7 +3,7 @@ import { ArrowLeft, Crosshair, Send } from 'lucide-react';
 import { Button } from '../components/ui/button';
 import { Switch } from '../components/ui/switch';
 import * as api from '../api';
-import type { CapturedElement, PageConfig } from '../types';
+import type { CapturedElement } from '../types';
 import { generateCodename } from '../lib/generate-codename';
 import {
   serializeAnnotation,
@@ -24,7 +24,6 @@ import {
 type DetailPageProps = {
   element?: CapturedElement;
   annotationId?: string;
-  pageConfig: PageConfig;
   onBack: () => void;
   onReinspect: (annotationId?: string) => void;
   onSend: (annotationId: string) => void;
@@ -46,7 +45,6 @@ type DetailData = {
     fileName: string;
     lineNumber: number;
     componentName: string;
-    projectRoot: string | null;
   };
 };
 
@@ -126,7 +124,6 @@ function annotationToDetail(raw: RawAnnotation): DetailData {
           fileName: (source.file as string) ?? '',
           lineNumber: Number(source.line ?? 0),
           componentName: (source.component as string) ?? 'Unknown',
-          projectRoot: (source.project_root as string) ?? null,
         }
       : undefined,
   };
@@ -182,7 +179,6 @@ function StatusMessage({
 export function DetailPage({
   element,
   annotationId: initialAnnotationId,
-  pageConfig,
   onBack,
   onReinspect,
   onSend,
@@ -250,9 +246,6 @@ export function DetailPage({
 
   function handleSave() {
     if (!data) return;
-    const projectRoot =
-      data.sourceLocation?.projectRoot ?? pageConfig.projectRoot;
-    if (!projectRoot) return;
 
     setSaveStatus('saving');
     setSaveMessage('');
@@ -266,10 +259,9 @@ export function DetailPage({
       createdAt,
       meta,
     );
-    const targetDir = `${projectRoot}/.devinspector/annotations`;
 
     api
-      .saveAnnotation(targetDir, codename, content)
+      .saveAnnotation(codename, content)
       .then((response) => {
         if (response.ok) {
           setSaveStatus('saved');
@@ -336,9 +328,6 @@ export function DetailPage({
   }
 
   const ancestors = buildAncestorBreadcrumb(data);
-  const projectRoot =
-    data.sourceLocation?.projectRoot ?? pageConfig.projectRoot;
-  const canSave = !!projectRoot;
 
   return (
     <div className="px-5 py-6">
@@ -362,8 +351,7 @@ export function DetailPage({
             variant="outline"
             size="sm"
             onClick={handleSave}
-            disabled={!canSave || saveStatus === 'saving'}
-            title={!canSave ? 'Project root not detected' : undefined}
+            disabled={saveStatus === 'saving'}
           >
             {saveStatus === 'saving' ? 'Saving...' : 'Save'}
           </Button>
@@ -475,24 +463,6 @@ export function DetailPage({
               </div>
             )}
           </div>
-        )}
-      </div>
-
-      <div className="mb-3">
-        <label className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-          <Switch
-            size="sm"
-            checked={fields.projectRoot}
-            onCheckedChange={() => toggleField('projectRoot')}
-          />
-          Project Root
-        </label>
-        {fields.projectRoot && (
-          <code className="block rounded bg-muted px-2.5 py-1.5 text-sm break-all">
-            {data.sourceLocation?.projectRoot ??
-              pageConfig.projectRoot ??
-              'Unknown'}
-          </code>
         )}
       </div>
 

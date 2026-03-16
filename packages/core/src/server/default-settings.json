@@ -1,0 +1,18 @@
+{
+  "terminal": "/Applications/Terminal.app",
+  "theme": "system",
+  "claude": {
+    "model": "",
+    "continue": false,
+    "dangerouslySkipPermissions": false,
+    "resume": {
+      "enabled": false,
+      "sessionId": ""
+    },
+    "worktree": {
+      "enabled": false,
+      "name": ""
+    },
+    "claudeFlags": ""
+  }
+}

@@ -3,8 +3,7 @@ import { ArrowLeft, Send } from 'lucide-react';
 import { Button } from '../components/ui/button';
 import { ClaudeOptionsControls } from '../components/ClaudeOptionsControls';
 import * as api from '../api';
-import type { ClaudeOptions, PageConfig } from '../types';
-import { CLAUDE_DEFAULTS } from '../types';
+import type { ClaudeOptions } from '../types';
 import {
   type AnnotationFieldToggles,
   type AnnotationMeta,
@@ -21,7 +20,6 @@ import {
 
 type SendConfirmPageProps = {
   annotationId: string;
-  pageConfig: PageConfig;
   onBack: () => void;
 };
 
@@ -39,7 +37,6 @@ type PreviewData = {
     fileName: string;
     lineNumber: number;
     componentName: string;
-    projectRoot: string | null;
   };
 };
 
@@ -112,7 +109,6 @@ function annotationToPreview(raw: RawAnnotation): PreviewData {
           fileName: (source.file as string) ?? '',
           lineNumber: Number(source.line ?? 0),
           componentName: (source.component as string) ?? 'Unknown',
-          projectRoot: (source.project_root as string) ?? null,
         }
       : undefined,
   };
@@ -149,7 +145,6 @@ function StatusMessage({
 
 export function SendConfirmPage({
   annotationId,
-  pageConfig,
   onBack,
 }: SendConfirmPageProps) {
   const [data, setData] = useState<PreviewData | null>(null);
@@ -159,9 +154,9 @@ export function SendConfirmPage({
   const [meta, setMeta] = useState<AnnotationMeta>({
     ...DEFAULT_ANNOTATION_META,
   });
-  const [claudeOptions, setClaudeOptions] = useState<ClaudeOptions>({
-    ...CLAUDE_DEFAULTS,
-  });
+  const [claudeOptions, setClaudeOptions] = useState<ClaudeOptions | null>(
+    null,
+  );
 
   const [loadStatus, setLoadStatus] = useState<'loading' | 'loaded' | 'error'>(
     'loading',
@@ -172,8 +167,6 @@ export function SendConfirmPage({
   >('idle');
   const [sendMessage, setSendMessage] = useState('');
 
-  const annotationFilePath = `${pageConfig.projectRoot}/.devinspector/annotations/${annotationId}.md`;
-
   // Load settings defaults
   useEffect(() => {
     api
@@ -182,7 +175,7 @@ export function SendConfirmPage({
         const d = data as { settings?: { claude?: ClaudeOptions }; ok?: false };
         if (d.ok === false) return;
         if (d.settings?.claude) {
-          setClaudeOptions({ ...CLAUDE_DEFAULTS, ...d.settings.claude });
+          setClaudeOptions(d.settings.claude);
         }
       })
       .catch(() => {});
@@ -224,7 +217,7 @@ export function SendConfirmPage({
     setSendMessage('');
 
     api
-      .launchClaude(annotationFilePath, claudeOptions)
+      .launchClaude(annotationId, claudeOptions ?? undefined)
       .then((data) => {
         if (data.ok) {
           setSendStatus('sent');
@@ -353,19 +346,6 @@ export function SendConfirmPage({
         </div>
       )}
 
-      {fields.projectRoot && (
-        <div className="mb-3">
-          <label className="mb-1.5 block text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-            Project Root
-          </label>
-          <code className="block rounded bg-muted px-2.5 py-1.5 text-sm break-all">
-            {data.sourceLocation?.projectRoot ??
-              pageConfig.projectRoot ??
-              'Unknown'}
-          </code>
-        </div>
-      )}
-
       {fields.selector && (
         <div className="mb-3">
           <label className="mb-1.5 block text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
@@ -462,10 +442,14 @@ export function SendConfirmPage({
 
       <SectionHeading>Claude Code Options</SectionHeading>
       <div className="mb-5">
-        <ClaudeOptionsControls
-          options={claudeOptions}
-          onChange={setClaudeOptions}
-        />
+        {claudeOptions ? (
+          <ClaudeOptionsControls
+            options={claudeOptions}
+            onChange={setClaudeOptions}
+          />
+        ) : (
+          <p className="text-xs text-muted-foreground">Loading options...</p>
+        )}
       </div>
 
       {sendStatus === 'sent' && (

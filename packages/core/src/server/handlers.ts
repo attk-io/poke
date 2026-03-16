@@ -4,69 +4,34 @@ import path from 'node:path';
 import { parseFrontmatter } from './annotation-parser';
 import { buildPromptFromAnnotation } from './prompt-builder';
 import { launchInTerminal } from './terminal-launcher';
+import defaultSettings from './default-settings.json';
 
-export type ClaudeOptions = {
-  model: string;
-  continue: boolean;
-  dangerouslySkipPermissions: boolean;
-  resume: { enabled: boolean; sessionId: string };
-  worktree: { enabled: boolean; name: string };
-  claudeFlags: string;
-};
+type Settings = typeof defaultSettings;
+type ClaudeOptions = Settings['claude'];
 
-const CLAUDE_DEFAULTS: ClaudeOptions = {
-  model: '',
-  continue: false,
-  dangerouslySkipPermissions: false,
-  resume: { enabled: false, sessionId: '' },
-  worktree: { enabled: false, name: '' },
-  claudeFlags: '',
-};
-
-const SETTINGS_DEFAULTS = {
-  terminal: '/Applications/Terminal.app',
-  claude: { ...CLAUDE_DEFAULTS },
-};
-
-function parseClaudeOptions(raw: unknown): ClaudeOptions {
-  if (typeof raw !== 'object' || raw === null) return { ...CLAUDE_DEFAULTS };
-  const obj = raw as Record<string, unknown>;
-  return {
-    model: typeof obj.model === 'string' ? obj.model : CLAUDE_DEFAULTS.model,
-    continue: obj.continue === true,
-    dangerouslySkipPermissions: obj.dangerouslySkipPermissions === true,
-    resume:
-      typeof obj.resume === 'object' && obj.resume !== null
-        ? {
-            enabled: (obj.resume as Record<string, unknown>).enabled === true,
-            sessionId:
-              typeof (obj.resume as Record<string, unknown>).sessionId ===
-              'string'
-                ? ((obj.resume as Record<string, unknown>).sessionId as string)
-                : CLAUDE_DEFAULTS.resume.sessionId,
-          }
-        : { ...CLAUDE_DEFAULTS.resume },
-    worktree:
-      typeof obj.worktree === 'object' && obj.worktree !== null
-        ? {
-            enabled: (obj.worktree as Record<string, unknown>).enabled === true,
-            name:
-              typeof (obj.worktree as Record<string, unknown>).name === 'string'
-                ? ((obj.worktree as Record<string, unknown>).name as string)
-                : CLAUDE_DEFAULTS.worktree.name,
-          }
-        : { ...CLAUDE_DEFAULTS.worktree },
-    claudeFlags:
-      typeof obj.claudeFlags === 'string'
-        ? obj.claudeFlags
-        : CLAUDE_DEFAULTS.claudeFlags,
-  };
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null;
 }
 
-function loadSettings(projectRoot: string): {
-  terminal: string;
-  claude: ClaudeOptions;
-} {
+function deepMerge<T extends Record<string, unknown>>(
+  defaults: T,
+  overrides: Record<string, unknown>,
+): T {
+  const result = { ...defaults } as Record<string, unknown>;
+  for (const key of Object.keys(defaults)) {
+    const defaultVal = defaults[key];
+    const overrideVal = overrides[key];
+    if (overrideVal === undefined) continue;
+    if (isRecord(defaultVal) && isRecord(overrideVal)) {
+      result[key] = deepMerge(defaultVal, overrideVal);
+    } else if (typeof defaultVal === typeof overrideVal) {
+      result[key] = overrideVal;
+    }
+  }
+  return result as T;
+}
+
+function loadSettings(projectRoot: string): Settings {
   try {
     const settingsPath = path.join(
       projectRoot,
@@ -75,23 +40,26 @@ function loadSettings(projectRoot: string): {
     );
     const raw = fs.readFileSync(settingsPath, 'utf-8');
     const parsed: unknown = JSON.parse(raw);
-    const parsedObj =
-      typeof parsed === 'object' && parsed !== null
-        ? (parsed as Record<string, unknown>)
-        : {};
-    return {
-      terminal:
-        typeof parsedObj.terminal === 'string' && parsedObj.terminal
-          ? parsedObj.terminal
-          : SETTINGS_DEFAULTS.terminal,
-      claude: parseClaudeOptions(parsedObj.claude),
-    };
+    if (!isRecord(parsed)) return { ...defaultSettings };
+    return deepMerge(defaultSettings, parsed);
   } catch {
-    return {
-      terminal: SETTINGS_DEFAULTS.terminal,
-      claude: { ...CLAUDE_DEFAULTS },
-    };
+    return { ...defaultSettings };
   }
+}
+
+function writeSettings(projectRoot: string, settings: Settings): void {
+  const settingsDir = path.join(projectRoot, '.devinspector');
+  fs.mkdirSync(settingsDir, { recursive: true });
+  fs.writeFileSync(
+    path.join(settingsDir, 'settings.json'),
+    JSON.stringify(settings, null, 2),
+    'utf-8',
+  );
+}
+
+function initSettings(projectRoot: string): void {
+  const merged = loadSettings(projectRoot);
+  writeSettings(projectRoot, merged);
 }
 
 function buildFlags(options: ClaudeOptions): string {
@@ -120,7 +88,6 @@ function buildFlags(options: ClaudeOptions): string {
   return parts.join(' ');
 }
 
-// Helper to read JSON body from a request
 function readBody(req: IncomingMessage): Promise<string> {
   return new Promise((resolve) => {
     let body = '';
@@ -134,7 +101,9 @@ function readBody(req: IncomingMessage): Promise<string> {
 /**
  * Creates a Connect-compatible middleware that handles all DevInspector API routes.
  */
-export function createDevInspectorMiddleware(_projectRoot: string) {
+export function createDevInspectorMiddleware(projectRoot: string) {
+  initSettings(projectRoot);
+
   return async (
     req: IncomingMessage,
     res: ServerResponse,
@@ -165,20 +134,11 @@ export function createDevInspectorMiddleware(_projectRoot: string) {
         req.method === 'GET' &&
         reqUrl.startsWith('/devinspector/list-annotations')
       ) {
-        const parsed = new URL(reqUrl, 'http://localhost');
-        const root = parsed.searchParams.get('projectRoot') || '';
-        if (!root) {
-          res.statusCode = 400;
-          res.end(
-            JSON.stringify({
-              ok: false,
-              error: 'Missing projectRoot query parameter',
-            }),
-          );
-          return;
-        }
-
-        const annotationsDir = path.join(root, '.devinspector', 'annotations');
+        const annotationsDir = path.join(
+          projectRoot,
+          '.devinspector',
+          'annotations',
+        );
         if (!fs.existsSync(annotationsDir)) {
           res.statusCode = 200;
           res.end(JSON.stringify([]));
@@ -209,14 +169,13 @@ export function createDevInspectorMiddleware(_projectRoot: string) {
         reqUrl.startsWith('/devinspector/get-annotation')
       ) {
         const parsed = new URL(reqUrl, 'http://localhost');
-        const root = parsed.searchParams.get('projectRoot') || '';
         const id = parsed.searchParams.get('id') || '';
-        if (!root || !id) {
+        if (!id) {
           res.statusCode = 400;
           res.end(
             JSON.stringify({
               ok: false,
-              error: 'Missing projectRoot or id query parameter',
+              error: 'Missing id query parameter',
             }),
           );
           return;
@@ -224,7 +183,7 @@ export function createDevInspectorMiddleware(_projectRoot: string) {
 
         const sanitizedId = path.basename(id);
         const filePath = path.join(
-          root,
+          projectRoot,
           '.devinspector',
           'annotations',
           `${sanitizedId}.md`,
@@ -246,22 +205,23 @@ export function createDevInspectorMiddleware(_projectRoot: string) {
       if (req.method === 'POST' && reqUrl === '/devinspector/launch-claude') {
         const rawBody = await readBody(req);
         const parsedBody: unknown = JSON.parse(rawBody);
-        const bodyObj =
-          typeof parsedBody === 'object' && parsedBody !== null
-            ? (parsedBody as Record<string, unknown>)
-            : {};
-        const annotationFilePath =
-          typeof bodyObj.annotationFilePath === 'string'
-            ? bodyObj.annotationFilePath
-            : '';
+        const bodyObj = isRecord(parsedBody) ? parsedBody : {};
+        const annotationId =
+          typeof bodyObj.annotationId === 'string' ? bodyObj.annotationId : '';
         const claudeOptions: unknown = bodyObj.claudeOptions;
-        if (!annotationFilePath) {
+        if (!annotationId) {
           res.statusCode = 400;
-          res.end(
-            JSON.stringify({ ok: false, error: 'Missing annotationFilePath' }),
-          );
+          res.end(JSON.stringify({ ok: false, error: 'Missing annotationId' }));
           return;
         }
+
+        const sanitizedId = path.basename(annotationId);
+        const annotationFilePath = path.join(
+          projectRoot,
+          '.devinspector',
+          'annotations',
+          `${sanitizedId}.md`,
+        );
 
         if (!fs.existsSync(annotationFilePath)) {
           res.statusCode = 404;
@@ -274,22 +234,19 @@ export function createDevInspectorMiddleware(_projectRoot: string) {
         const content = fs.readFileSync(annotationFilePath, 'utf-8');
         const { frontmatter, body: annotationBody } = parseFrontmatter(content);
 
-        const source = (frontmatter.source as Record<string, unknown>) || {};
-        const workDir =
-          (source.project_root as string) || path.dirname(annotationFilePath);
-
-        const settings = loadSettings(workDir);
+        const settings = loadSettings(projectRoot);
         const prompt = buildPromptFromAnnotation(
           frontmatter,
           annotationBody,
           annotationFilePath,
         );
-        const effectiveOptions = claudeOptions
-          ? parseClaudeOptions(claudeOptions)
-          : settings.claude;
-        const flags = buildFlags(effectiveOptions);
+        const effectiveClaudeOptions =
+          claudeOptions && isRecord(claudeOptions)
+            ? deepMerge(defaultSettings.claude, claudeOptions)
+            : settings.claude;
+        const flags = buildFlags(effectiveClaudeOptions);
 
-        await launchInTerminal(workDir, prompt, settings.terminal, flags);
+        await launchInTerminal(projectRoot, prompt, settings.terminal, flags);
         res.statusCode = 200;
         res.end(JSON.stringify({ ok: true, message: 'Launched Claude Code' }));
         return;
@@ -299,28 +256,28 @@ export function createDevInspectorMiddleware(_projectRoot: string) {
       if (req.method === 'POST' && reqUrl === '/devinspector/save-annotation') {
         const rawBody = await readBody(req);
         const parsedBody: unknown = JSON.parse(rawBody);
-        const bodyObj =
-          typeof parsedBody === 'object' && parsedBody !== null
-            ? (parsedBody as Record<string, unknown>)
-            : {};
-        const targetDir =
-          typeof bodyObj.targetDir === 'string' ? bodyObj.targetDir : '';
+        const bodyObj = isRecord(parsedBody) ? parsedBody : {};
         const filename =
           typeof bodyObj.filename === 'string' ? bodyObj.filename : '';
         const content =
           typeof bodyObj.content === 'string' ? bodyObj.content : '';
-        if (!targetDir || !filename || !content) {
+        if (!filename || !content) {
           res.statusCode = 400;
           res.end(
             JSON.stringify({
               ok: false,
-              error: 'Missing required fields: targetDir, filename, content',
+              error: 'Missing required fields: filename, content',
             }),
           );
           return;
         }
 
         const sanitizedFilename = path.basename(filename);
+        const targetDir = path.join(
+          projectRoot,
+          '.devinspector',
+          'annotations',
+        );
         const filePath = path.join(targetDir, `${sanitizedFilename}.md`);
 
         fs.mkdirSync(targetDir, { recursive: true });
@@ -336,22 +293,9 @@ export function createDevInspectorMiddleware(_projectRoot: string) {
         req.method === 'GET' &&
         reqUrl.startsWith('/devinspector/get-settings')
       ) {
-        const parsed = new URL(reqUrl, 'http://localhost');
-        const root = parsed.searchParams.get('projectRoot') || '';
-        if (!root) {
-          res.statusCode = 400;
-          res.end(
-            JSON.stringify({
-              ok: false,
-              error: 'Missing projectRoot query parameter',
-            }),
-          );
-          return;
-        }
-
-        const settings = loadSettings(root);
+        const settings = loadSettings(projectRoot);
         res.statusCode = 200;
-        res.end(JSON.stringify({ settings, defaults: SETTINGS_DEFAULTS }));
+        res.end(JSON.stringify({ settings }));
         return;
       }
 
@@ -359,32 +303,16 @@ export function createDevInspectorMiddleware(_projectRoot: string) {
       if (req.method === 'POST' && reqUrl === '/devinspector/save-settings') {
         const rawBody = await readBody(req);
         const parsedBody: unknown = JSON.parse(rawBody);
-        const bodyObj =
-          typeof parsedBody === 'object' && parsedBody !== null
-            ? (parsedBody as Record<string, unknown>)
-            : {};
-        const root =
-          typeof bodyObj.projectRoot === 'string' ? bodyObj.projectRoot : '';
-        const settings: unknown = bodyObj.settings;
-        if (!root || !settings) {
+        if (!isRecord(parsedBody)) {
           res.statusCode = 400;
           res.end(
-            JSON.stringify({
-              ok: false,
-              error: 'Missing projectRoot or settings',
-            }),
+            JSON.stringify({ ok: false, error: 'Invalid settings payload' }),
           );
           return;
         }
 
-        const settingsDir = path.join(root, '.devinspector');
-        fs.mkdirSync(settingsDir, { recursive: true });
-        const settingsPath = path.join(settingsDir, 'settings.json');
-        fs.writeFileSync(
-          settingsPath,
-          JSON.stringify(settings, null, 2),
-          'utf-8',
-        );
+        const merged = deepMerge(defaultSettings, parsedBody);
+        writeSettings(projectRoot, merged);
 
         res.statusCode = 200;
         res.end(JSON.stringify({ ok: true }));

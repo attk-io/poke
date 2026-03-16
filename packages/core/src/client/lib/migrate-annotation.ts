@@ -13,7 +13,6 @@ export type RawAnnotation = {
 
 const FIELD_TO_FRONTMATTER_KEYS: Record<AnnotationFieldKey, string[]> = {
   source: ['source'],
-  projectRoot: ['source'],
   selector: ['selector'],
   ancestors: ['ancestors'],
   siblings: ['previous_sibling', 'next_sibling'],
@@ -29,14 +28,6 @@ function migrateV1ToV2(raw: RawAnnotation): RawAnnotation {
   const disabledFields: AnnotationFieldKey[] = [];
 
   for (const key of ALL_FIELD_KEYS) {
-    if (key === 'projectRoot') {
-      const source = fm.source as Record<string, unknown> | undefined;
-      if (!source || !source.project_root) {
-        disabledFields.push(key);
-      }
-      continue;
-    }
-
     const fmKeys = FIELD_TO_FRONTMATTER_KEYS[key];
     const hasAny = fmKeys.some((fmKey) => fm[fmKey] != null);
     if (!hasAny) {
@@ -73,7 +64,6 @@ export function getTogglesFromFrontmatter(
   const disabled = (frontmatter.disabled_fields as string[]) ?? [];
   const toggles: AnnotationFieldToggles = {
     source: true,
-    projectRoot: true,
     selector: true,
     ancestors: true,
     siblings: true,

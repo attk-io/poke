@@ -34,7 +34,6 @@ export const DEFAULT_ANNOTATION_META: AnnotationMeta = {
 
 export interface AnnotationFieldToggles {
   source: boolean;
-  projectRoot: boolean;
   selector: boolean;
   ancestors: boolean;
   siblings: boolean;
@@ -46,7 +45,6 @@ export interface AnnotationFieldToggles {
 
 export const DEFAULT_FIELD_TOGGLES: AnnotationFieldToggles = {
   source: true,
-  projectRoot: true,
   selector: true,
   ancestors: false,
   siblings: false,
@@ -60,7 +58,6 @@ export type AnnotationFieldKey = keyof AnnotationFieldToggles;
 
 export const ALL_FIELD_KEYS: AnnotationFieldKey[] = [
   'source',
-  'projectRoot',
   'selector',
   'ancestors',
   'siblings',
@@ -122,11 +119,6 @@ export function serializeAnnotation(
     lines.push(
       `  component: ${escapeYaml(element.sourceLocation.componentName)}`,
     );
-    if (element.sourceLocation.projectRoot) {
-      lines.push(
-        `  project_root: ${escapeYaml(element.sourceLocation.projectRoot)}`,
-      );
-    }
   }
 
   if (Object.keys(element.attributes).length > 0) {
