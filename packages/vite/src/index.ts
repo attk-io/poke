@@ -42,6 +42,19 @@ export default function devinspector(options?: DevinspectorOptions): Plugin {
 
     config(_config, env) {
       isProduction = env.mode === 'production' || env.command === 'build';
+
+      // Ensure all packages (including @base-ui-components/react inside
+      // @devinspector/core) resolve to the host app's single copy of React.
+      return {
+        resolve: {
+          dedupe: [
+            'react',
+            'react-dom',
+            'react/jsx-runtime',
+            'react/jsx-dev-runtime',
+          ],
+        },
+      };
     },
 
     configureServer(server: ViteDevServer) {
