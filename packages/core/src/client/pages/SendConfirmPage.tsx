@@ -118,6 +118,35 @@ function annotationToPreview(raw: RawAnnotation): PreviewData {
   };
 }
 
+function SectionHeading({ children }: { children: React.ReactNode }) {
+  return (
+    <h2 className="mb-2.5 mt-5 flex items-center gap-3 text-[10px] font-medium uppercase tracking-[0.12em] text-muted-foreground first:mt-0">
+      <span>{children}</span>
+      <span className="h-px flex-1 bg-border" />
+    </h2>
+  );
+}
+
+function StatusMessage({
+  variant,
+  children,
+}: {
+  variant: 'success' | 'error';
+  children: React.ReactNode;
+}) {
+  return (
+    <div
+      className={`mb-3 border-l-2 px-3 py-2 text-xs ${
+        variant === 'success'
+          ? 'border-primary bg-brand-light/40 text-brand-muted dark:border-primary dark:bg-primary/10 dark:text-primary'
+          : 'border-destructive bg-destructive/5 text-destructive'
+      }`}
+    >
+      {children}
+    </div>
+  );
+}
+
 export function SendConfirmPage({
   annotationId,
   pageConfig,
@@ -213,18 +242,20 @@ export function SendConfirmPage({
 
   if (loadStatus === 'loading') {
     return (
-      <div className="p-4">
-        <div className="mb-3 flex items-center gap-1.5">
+      <div className="px-5 py-6">
+        <div className="mb-4 flex items-center gap-2">
           <Button
             variant="ghost"
             size="icon"
-            className="size-7"
+            className="size-7 hover:text-primary"
             onClick={onBack}
             title="Back"
           >
             <ArrowLeft className="size-4" />
           </Button>
-          <h1 className="text-lg font-semibold">Send to Claude Code</h1>
+          <h1 className="font-display text-xl text-foreground">
+            Send to Claude
+          </h1>
         </div>
         <p className="text-sm text-muted-foreground">Loading...</p>
       </div>
@@ -233,22 +264,22 @@ export function SendConfirmPage({
 
   if (loadStatus === 'error' || !data) {
     return (
-      <div className="p-4">
-        <div className="mb-3 flex items-center gap-1.5">
+      <div className="px-5 py-6">
+        <div className="mb-4 flex items-center gap-2">
           <Button
             variant="ghost"
             size="icon"
-            className="size-7"
+            className="size-7 hover:text-primary"
             onClick={onBack}
             title="Back"
           >
             <ArrowLeft className="size-4" />
           </Button>
-          <h1 className="text-lg font-semibold">Send to Claude Code</h1>
+          <h1 className="font-display text-xl text-foreground">
+            Send to Claude
+          </h1>
         </div>
-        <div className="rounded border border-red-200 bg-red-50 px-2 py-1.5 text-xs text-red-800 break-all dark:border-red-800 dark:bg-red-950 dark:text-red-200">
-          {loadError}
-        </div>
+        <StatusMessage variant="error">{loadError}</StatusMessage>
       </div>
     );
   }
@@ -256,71 +287,65 @@ export function SendConfirmPage({
   const ancestorBreadcrumb = buildAncestorBreadcrumb(data);
 
   return (
-    <div className="p-4">
-      <div className="mb-3 flex items-center gap-1.5">
+    <div className="px-5 py-6">
+      <div className="mb-5 flex items-center gap-2">
         <Button
           variant="ghost"
           size="icon"
-          className="size-7"
+          className="size-7 hover:text-primary"
           onClick={onBack}
           title="Back"
         >
           <ArrowLeft className="size-4" />
         </Button>
-        <h1 className="text-lg font-semibold">Send to Claude Code</h1>
+        <h1 className="font-display text-xl text-foreground">Send to Claude</h1>
       </div>
 
-      <h2 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-        Details
-      </h2>
+      <SectionHeading>Details</SectionHeading>
 
-      <div className="mb-3 flex gap-3">
+      <div className="mb-3.5 flex gap-3">
         <div className="flex-1">
-          <label className="mb-1 block text-xs font-medium text-muted-foreground">
+          <label className="mb-1 block text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
             Status
           </label>
-          <span className="block rounded border border-input bg-muted px-2 py-1.5 text-sm">
+          <span className="block rounded border border-input bg-muted px-2.5 py-1.5 text-sm capitalize">
             {meta.status}
           </span>
         </div>
         <div className="flex-1">
-          <label className="mb-1 block text-xs font-medium text-muted-foreground">
+          <label className="mb-1 block text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
             Type
           </label>
-          <span className="block rounded border border-input bg-muted px-2 py-1.5 text-sm">
+          <span className="block rounded border border-input bg-muted px-2.5 py-1.5 text-sm capitalize">
             {meta.type}
           </span>
         </div>
       </div>
 
       {meta.prompt && (
-        <div className="mb-3">
-          <label className="mb-1 block text-xs font-medium text-muted-foreground">
+        <div className="mb-3.5">
+          <label className="mb-1 block text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
             Prompt
           </label>
-          <p className="rounded border border-input bg-muted px-2 py-1.5 text-sm whitespace-pre-wrap">
+          <p className="rounded border border-input bg-muted px-2.5 py-2 text-sm whitespace-pre-wrap">
             {meta.prompt}
           </p>
         </div>
       )}
 
-      <hr className="my-4 border-border" />
-
-      <h2 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-        Element Data
-      </h2>
+      <SectionHeading>Element Data</SectionHeading>
 
       {fields.source && data.sourceLocation && (
         <div className="mb-3">
-          <label className="mb-1 block text-xs font-medium text-muted-foreground">
+          <label className="mb-1.5 block text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
             Source
           </label>
-          <div className="rounded border border-blue-200 bg-blue-50 px-2 py-1.5 dark:border-blue-800 dark:bg-blue-950">
-            <code className="text-sm text-blue-900 dark:text-blue-100">
+          <div className="border-l-2 border-primary bg-brand-light/30 px-3 py-2 dark:bg-primary/10">
+            <code className="text-sm text-foreground">
               {data.sourceLocation.fileName}:{data.sourceLocation.lineNumber}
             </code>
             {data.sourceLocation.componentName !== 'Unknown' && (
-              <div className="mt-0.5 text-xs text-blue-600 dark:text-blue-400">
+              <div className="mt-0.5 text-xs text-muted-foreground">
                 in &lt;{data.sourceLocation.componentName}&gt;
               </div>
             )}
@@ -330,10 +355,10 @@ export function SendConfirmPage({
 
       {fields.projectRoot && (
         <div className="mb-3">
-          <label className="mb-1 block text-xs font-medium text-muted-foreground">
+          <label className="mb-1.5 block text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
             Project Root
           </label>
-          <code className="block rounded bg-muted px-2 py-1 text-sm break-all">
+          <code className="block rounded bg-muted px-2.5 py-1.5 text-sm break-all">
             {data.sourceLocation?.projectRoot ??
               pageConfig.projectRoot ??
               'Unknown'}
@@ -343,10 +368,10 @@ export function SendConfirmPage({
 
       {fields.selector && (
         <div className="mb-3">
-          <label className="mb-1 block text-xs font-medium text-muted-foreground">
+          <label className="mb-1.5 block text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
             Element Query Selector
           </label>
-          <code className="block rounded bg-muted px-2 py-1 text-sm break-all">
+          <code className="block rounded bg-muted px-2.5 py-1.5 text-sm break-all">
             {data.selector}
           </code>
         </div>
@@ -354,10 +379,10 @@ export function SendConfirmPage({
 
       {fields.ancestors && (
         <div className="mb-3">
-          <label className="mb-1 block text-xs font-medium text-muted-foreground">
+          <label className="mb-1.5 block text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
             Ancestors
           </label>
-          <code className="block rounded bg-muted px-2 py-1 text-xs break-all">
+          <code className="block rounded bg-muted px-2.5 py-1.5 text-xs break-all">
             {ancestorBreadcrumb}
           </code>
         </div>
@@ -365,10 +390,10 @@ export function SendConfirmPage({
 
       {fields.siblings && (data.previousSibling || data.nextSibling) && (
         <div className="mb-3">
-          <label className="mb-1 block text-xs font-medium text-muted-foreground">
+          <label className="mb-1.5 block text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
             Siblings
           </label>
-          <div className="rounded bg-muted px-2 py-1 text-xs">
+          <div className="rounded bg-muted px-2.5 py-1.5 text-xs">
             {data.previousSibling && (
               <div>
                 <span className="text-muted-foreground">prev: </span>
@@ -387,13 +412,13 @@ export function SendConfirmPage({
 
       {fields.attributes && Object.keys(data.attributes).length > 0 && (
         <div className="mb-3">
-          <label className="mb-1 block text-xs font-medium text-muted-foreground">
+          <label className="mb-1.5 block text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
             Attributes
           </label>
-          <div className="rounded bg-muted px-2 py-1 text-xs">
+          <div className="rounded bg-muted px-2.5 py-1.5 text-xs">
             {Object.entries(data.attributes).map(([key, value]) => (
               <div key={key} className="flex gap-1">
-                <span className="font-medium">{key}:</span>
+                <span className="font-medium text-foreground">{key}:</span>
                 <span className="break-all text-muted-foreground">{value}</span>
               </div>
             ))}
@@ -403,10 +428,10 @@ export function SendConfirmPage({
 
       {fields.textContent && (
         <div className="mb-3">
-          <label className="mb-1 block text-xs font-medium text-muted-foreground">
+          <label className="mb-1.5 block text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
             Text Content
           </label>
-          <p className="rounded bg-muted px-2 py-1 text-xs break-all">
+          <p className="rounded bg-muted px-2.5 py-1.5 text-xs break-all">
             {data.textContent}
           </p>
         </div>
@@ -414,10 +439,10 @@ export function SendConfirmPage({
 
       {fields.boundingRect && (
         <div className="mb-3">
-          <label className="mb-1 block text-xs font-medium text-muted-foreground">
+          <label className="mb-1.5 block text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
             Bounding Rect
           </label>
-          <code className="block rounded bg-muted px-2 py-1 text-xs">
+          <code className="block rounded bg-muted px-2.5 py-1.5 text-xs">
             {data.rect.width.toFixed(0)}x{data.rect.height.toFixed(0)} @ (
             {data.rect.x.toFixed(0)}, {data.rect.y.toFixed(0)})
           </code>
@@ -426,21 +451,17 @@ export function SendConfirmPage({
 
       {fields.outerHTML && (
         <div className="mb-3">
-          <label className="mb-1 block text-xs font-medium text-muted-foreground">
+          <label className="mb-1.5 block text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
             outerHTML
           </label>
-          <pre className="max-h-40 overflow-auto rounded bg-muted px-2 py-1 text-xs break-all whitespace-pre-wrap">
+          <pre className="max-h-40 overflow-auto rounded bg-muted px-2.5 py-1.5 text-xs break-all whitespace-pre-wrap">
             {data.outerHTML}
           </pre>
         </div>
       )}
 
-      <hr className="my-4 border-border" />
-
-      <h2 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-        Claude Code Options
-      </h2>
-      <div className="mb-4">
+      <SectionHeading>Claude Code Options</SectionHeading>
+      <div className="mb-5">
         <ClaudeOptionsControls
           options={claudeOptions}
           onChange={setClaudeOptions}
@@ -448,14 +469,10 @@ export function SendConfirmPage({
       </div>
 
       {sendStatus === 'sent' && (
-        <div className="mb-3 rounded border border-green-200 bg-green-50 px-2 py-1.5 text-xs text-green-800 dark:border-green-800 dark:bg-green-950 dark:text-green-200">
-          {sendMessage}
-        </div>
+        <StatusMessage variant="success">{sendMessage}</StatusMessage>
       )}
       {sendStatus === 'error' && (
-        <div className="mb-3 rounded border border-red-200 bg-red-50 px-2 py-1.5 text-xs text-red-800 dark:border-red-800 dark:bg-red-950 dark:text-red-200">
-          {sendMessage}
-        </div>
+        <StatusMessage variant="error">{sendMessage}</StatusMessage>
       )}
 
       <Button

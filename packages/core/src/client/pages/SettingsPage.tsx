@@ -1,16 +1,92 @@
 import { useEffect, useState } from 'react';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, Monitor, Sun, Moon } from 'lucide-react';
 import { Button } from '../components/ui/button';
 import { ClaudeOptionsControls } from '../components/ClaudeOptionsControls';
 import * as api from '../api';
-import type { ClaudeOptions } from '../types';
+import type { ClaudeOptions, ThemePreference } from '../types';
 import { CLAUDE_DEFAULTS } from '../types';
 
 type SettingsPageProps = {
   onBack: () => void;
+  theme: ThemePreference;
+  onThemeChange: (theme: ThemePreference) => void;
 };
 
-export function SettingsPage({ onBack }: SettingsPageProps) {
+function SectionHeading({ children }: { children: React.ReactNode }) {
+  return (
+    <h2 className="mb-2.5 mt-5 flex items-center gap-3 text-[10px] font-medium uppercase tracking-[0.12em] text-muted-foreground first:mt-0">
+      <span>{children}</span>
+      <span className="h-px flex-1 bg-border" />
+    </h2>
+  );
+}
+
+function StatusMessage({
+  variant,
+  children,
+}: {
+  variant: 'success' | 'error';
+  children: React.ReactNode;
+}) {
+  return (
+    <div
+      className={`mb-3 border-l-2 px-3 py-2 text-xs ${
+        variant === 'success'
+          ? 'border-primary bg-brand-light/40 text-brand-muted dark:border-primary dark:bg-primary/10 dark:text-primary'
+          : 'border-destructive bg-destructive/5 text-destructive'
+      }`}
+    >
+      {children}
+    </div>
+  );
+}
+
+const THEME_OPTIONS: {
+  value: ThemePreference;
+  label: string;
+  icon: typeof Sun;
+}[] = [
+  { value: 'system', label: 'System', icon: Monitor },
+  { value: 'light', label: 'Light', icon: Sun },
+  { value: 'dark', label: 'Dark', icon: Moon },
+];
+
+function ThemeToggle({
+  value,
+  onChange,
+}: {
+  value: ThemePreference;
+  onChange: (theme: ThemePreference) => void;
+}) {
+  return (
+    <div className="inline-flex items-center gap-0.5 rounded-md border border-input bg-muted p-0.5">
+      {THEME_OPTIONS.map((option) => {
+        const Icon = option.icon;
+        const isActive = value === option.value;
+        return (
+          <button
+            key={option.value}
+            onClick={() => onChange(option.value)}
+            className={`inline-flex items-center gap-1.5 rounded-sm px-2.5 py-1 text-xs font-medium transition-colors ${
+              isActive
+                ? 'bg-background text-foreground shadow-sm'
+                : 'text-muted-foreground hover:text-foreground'
+            }`}
+          >
+            <Icon className="size-3.5" />
+            {option.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+export function SettingsPage({
+  onBack,
+  theme,
+  onThemeChange,
+}: SettingsPageProps) {
   const [terminal, setTerminal] = useState('');
   const [defaultTerminal, setDefaultTerminal] = useState('');
   const [claudeOptions, setClaudeOptions] = useState<ClaudeOptions>({
@@ -31,7 +107,11 @@ export function SettingsPage({ onBack }: SettingsPageProps) {
       .getSettings()
       .then((data: unknown) => {
         const d = data as {
-          settings?: { terminal: string; claude?: ClaudeOptions };
+          settings?: {
+            terminal: string;
+            claude?: ClaudeOptions;
+            theme?: ThemePreference;
+          };
           defaults?: { terminal: string };
           ok?: false;
           error?: string;
@@ -61,12 +141,17 @@ export function SettingsPage({ onBack }: SettingsPageProps) {
     }
   }
 
+  function handleThemeChange(newTheme: ThemePreference) {
+    onThemeChange(newTheme);
+    clearSaveStatus();
+  }
+
   function handleSave() {
     setSaveStatus('saving');
     setSaveMessage('');
 
     api
-      .saveSettings({ terminal, claude: claudeOptions })
+      .saveSettings({ terminal, claude: claudeOptions, theme })
       .then((data) => {
         if (data.ok) {
           setSaveStatus('saved');
@@ -83,23 +168,23 @@ export function SettingsPage({ onBack }: SettingsPageProps) {
   }
 
   const header = (
-    <div className="mb-3 flex items-center gap-1.5">
+    <div className="mb-5 flex items-center gap-2">
       <Button
         variant="ghost"
         size="icon"
-        className="size-7"
+        className="size-7 hover:text-primary"
         onClick={onBack}
         title="Back"
       >
         <ArrowLeft className="size-4" />
       </Button>
-      <h1 className="text-lg font-semibold">Settings</h1>
+      <h1 className="font-display text-xl text-foreground">Settings</h1>
     </div>
   );
 
   if (loadStatus === 'loading') {
     return (
-      <div className="p-4">
+      <div className="px-5 py-6">
         {header}
         <p className="text-sm text-muted-foreground">Loading...</p>
       </div>
@@ -108,30 +193,37 @@ export function SettingsPage({ onBack }: SettingsPageProps) {
 
   if (loadStatus === 'error') {
     return (
-      <div className="p-4">
+      <div className="px-5 py-6">
         {header}
-        <div className="rounded border border-red-200 bg-red-50 px-2 py-1.5 text-xs text-red-800 break-all dark:border-red-800 dark:bg-red-950 dark:text-red-200">
-          {loadError}
-        </div>
+        <StatusMessage variant="error">{loadError}</StatusMessage>
       </div>
     );
   }
 
   return (
-    <div className="p-4">
+    <div className="px-5 py-6">
       {header}
 
-      <div className="mb-4">
+      <SectionHeading>Appearance</SectionHeading>
+      <div className="mb-5">
+        <label className="mb-2 block text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+          Theme
+        </label>
+        <ThemeToggle value={theme} onChange={handleThemeChange} />
+      </div>
+
+      <SectionHeading>Terminal</SectionHeading>
+      <div className="mb-5">
         <label
           htmlFor="terminal-input"
-          className="mb-1 block text-xs font-medium text-muted-foreground"
+          className="mb-1 block text-[11px] font-medium uppercase tracking-wide text-muted-foreground"
         >
-          Terminal Application
+          Application Path
         </label>
         <input
           id="terminal-input"
           type="text"
-          className="w-full rounded border border-input bg-background px-2 py-1.5 text-sm outline-none focus:ring-1 focus:ring-ring"
+          className="w-full rounded border border-input bg-background px-2.5 py-1.5 text-sm text-foreground transition-colors focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary/30"
           placeholder={defaultTerminal}
           value={terminal}
           onChange={(e) => {
@@ -139,13 +231,13 @@ export function SettingsPage({ onBack }: SettingsPageProps) {
             clearSaveStatus();
           }}
         />
-        <p className="mt-1 text-xs text-muted-foreground">
+        <p className="mt-1.5 text-xs text-muted-foreground/70">
           Full path to the terminal app (e.g. /Applications/iTerm.app)
         </p>
       </div>
 
-      <div className="mb-4">
-        <h2 className="mb-2 text-sm font-semibold">Claude Code Options</h2>
+      <SectionHeading>Claude Code Options</SectionHeading>
+      <div className="mb-5">
         <ClaudeOptionsControls
           options={claudeOptions}
           onChange={(opts) => {
@@ -156,14 +248,10 @@ export function SettingsPage({ onBack }: SettingsPageProps) {
       </div>
 
       {saveStatus === 'saved' && (
-        <div className="mb-3 rounded border border-green-200 bg-green-50 px-2 py-1.5 text-xs text-green-800 dark:border-green-800 dark:bg-green-950 dark:text-green-200">
-          {saveMessage}
-        </div>
+        <StatusMessage variant="success">{saveMessage}</StatusMessage>
       )}
       {saveStatus === 'error' && (
-        <div className="mb-3 rounded border border-red-200 bg-red-50 px-2 py-1.5 text-xs text-red-800 dark:border-red-800 dark:bg-red-950 dark:text-red-200">
-          {saveMessage}
-        </div>
+        <StatusMessage variant="error">{saveMessage}</StatusMessage>
       )}
 
       <Button

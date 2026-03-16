@@ -18,17 +18,17 @@ export function ClaudeOptionsControls({
   }
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-3.5">
       <div>
         <label
           htmlFor="model-select"
-          className="mb-1 block text-xs font-medium text-muted-foreground"
+          className="mb-1 block text-[11px] font-medium uppercase tracking-wide text-muted-foreground"
         >
           Model
         </label>
         <select
           id="model-select"
-          className="w-full rounded border border-input bg-background px-2 py-1.5 text-sm outline-none focus:ring-1 focus:ring-ring"
+          className="w-full rounded border border-input bg-background px-2.5 py-1.5 text-sm text-foreground transition-colors focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary/30"
           value={options.model}
           onChange={(e) => update('model', e.target.value)}
         >
@@ -57,7 +57,7 @@ export function ClaudeOptionsControls({
       <div className="flex items-center justify-between">
         <label
           htmlFor="skip-perms-switch"
-          className="text-xs font-medium text-amber-600 dark:text-amber-400"
+          className="text-xs font-medium text-primary"
         >
           Skip permissions
         </label>
@@ -91,7 +91,7 @@ export function ClaudeOptionsControls({
         {options.resume.enabled && (
           <input
             type="text"
-            className="mt-1 w-full rounded border border-input bg-background px-2 py-1.5 text-sm outline-none focus:ring-1 focus:ring-ring"
+            className="mt-1.5 w-full rounded border border-input bg-background px-2.5 py-1.5 text-sm transition-colors focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary/30"
             placeholder="Session ID"
             value={options.resume.sessionId}
             onChange={(e) =>
@@ -121,7 +121,7 @@ export function ClaudeOptionsControls({
         {options.worktree.enabled && (
           <input
             type="text"
-            className="mt-1 w-full rounded border border-input bg-background px-2 py-1.5 text-sm outline-none focus:ring-1 focus:ring-ring"
+            className="mt-1.5 w-full rounded border border-input bg-background px-2.5 py-1.5 text-sm transition-colors focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary/30"
             placeholder="Worktree name (optional)"
             value={options.worktree.name}
             onChange={(e) =>
@@ -134,14 +134,14 @@ export function ClaudeOptionsControls({
       <div>
         <label
           htmlFor="flags-input"
-          className="mb-1 block text-xs font-medium text-muted-foreground"
+          className="mb-1 block text-[11px] font-medium uppercase tracking-wide text-muted-foreground"
         >
           Additional flags
         </label>
         <input
           id="flags-input"
           type="text"
-          className="w-full rounded border border-input bg-background px-2 py-1.5 text-sm outline-none focus:ring-1 focus:ring-ring"
+          className="w-full rounded border border-input bg-background px-2.5 py-1.5 text-sm text-foreground transition-colors focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary/30"
           placeholder="e.g. --verbose --max-turns 10"
           value={options.claudeFlags}
           onChange={(e) => update('claudeFlags', e.target.value)}

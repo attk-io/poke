@@ -1,5 +1,11 @@
-import { useReducer, useState, useCallback } from 'react';
-import type { CapturedElement, NavState, NavAction, PageConfig } from './types';
+import { useReducer, useState, useCallback, useEffect } from 'react';
+import type {
+  CapturedElement,
+  NavState,
+  NavAction,
+  PageConfig,
+  ThemePreference,
+} from './types';
 import { Widget } from './components/Widget';
 import { Drawer } from './components/Drawer';
 import { StartPage } from './pages/StartPage';
@@ -8,7 +14,7 @@ import { DetailPage } from './pages/DetailPage';
 import { SendConfirmPage } from './pages/SendConfirmPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { activate as activateInspector } from './inspector';
-import { getPageConfig } from './api';
+import { getPageConfig, getSettings } from './api';
 
 function navReducer(state: NavState, action: NavAction): NavState {
   switch (action.type) {
@@ -33,11 +39,52 @@ const initialNav: NavState = {
   history: [],
 };
 
+function useSystemDarkMode(): boolean {
+  const [isDark, setIsDark] = useState(
+    () => window.matchMedia('(prefers-color-scheme: dark)').matches,
+  );
+
+  useEffect(() => {
+    const mq = window.matchMedia('(prefers-color-scheme: dark)');
+    const handler = (e: MediaQueryListEvent) => setIsDark(e.matches);
+    mq.addEventListener('change', handler);
+    return () => mq.removeEventListener('change', handler);
+  }, []);
+
+  return isDark;
+}
+
 export default function App() {
   const [nav, dispatch] = useReducer(navReducer, initialNav);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const pageConfig: PageConfig = getPageConfig();
   const pageState = nav.current;
+
+  const [theme, setTheme] = useState<ThemePreference>('system');
+  const systemIsDark = useSystemDarkMode();
+
+  const resolvedDark = theme === 'dark' || (theme === 'system' && systemIsDark);
+
+  // Load theme preference from settings on mount
+  useEffect(() => {
+    getSettings()
+      .then((data: unknown) => {
+        const d = data as {
+          settings?: { theme?: ThemePreference };
+          ok?: false;
+        };
+        if (d.ok === false) return;
+        if (
+          d.settings?.theme &&
+          (d.settings.theme === 'light' ||
+            d.settings.theme === 'dark' ||
+            d.settings.theme === 'system')
+        ) {
+          setTheme(d.settings.theme);
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   const handleInspect = useCallback(() => {
     setDrawerOpen(false);
@@ -121,15 +168,26 @@ export default function App() {
         );
 
       case 'settings':
-        return <SettingsPage onBack={() => dispatch({ type: 'go_back' })} />;
+        return (
+          <SettingsPage
+            onBack={() => dispatch({ type: 'go_back' })}
+            theme={theme}
+            onThemeChange={setTheme}
+          />
+        );
     }
   }
 
   return (
-    <>
+    <div className={resolvedDark ? 'dark' : ''}>
       {/* Floating widget — bottom right */}
       <div
-        style={{ position: 'fixed', bottom: '16px', right: '16px', zIndex: 1 }}
+        style={{
+          position: 'fixed',
+          bottom: '16px',
+          right: '16px',
+          zIndex: 1,
+        }}
       >
         <Widget
           onInspect={handleInspect}
@@ -148,6 +206,6 @@ export default function App() {
       <Drawer open={drawerOpen} onClose={() => setDrawerOpen(false)}>
         {renderPage()}
       </Drawer>
-    </>
+    </div>
   );
 }

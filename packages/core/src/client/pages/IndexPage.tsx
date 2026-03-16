@@ -35,20 +35,20 @@ function toSummary(raw: RawAnnotation): AnnotationSummary {
 function StatusBadge({ status }: { status: string }) {
   if (status === 'complete') {
     return (
-      <span className="inline-flex items-center rounded-full border border-purple-300 bg-purple-50 px-1.5 py-0.5 text-[10px] font-medium text-purple-700 dark:border-purple-700 dark:bg-purple-950 dark:text-purple-300">
+      <span className="inline-flex items-center rounded-sm px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wider text-muted-foreground ring-1 ring-inset ring-border">
         Complete
       </span>
     );
   }
   if (status === 'canceled') {
     return (
-      <span className="inline-flex items-center rounded-full border border-gray-300 bg-gray-50 px-1.5 py-0.5 text-[10px] font-medium text-gray-600 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-400">
+      <span className="inline-flex items-center rounded-sm px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wider text-muted-foreground/60 ring-1 ring-inset ring-border/60">
         Canceled
       </span>
     );
   }
   return (
-    <span className="inline-flex items-center rounded-full border border-green-300 bg-green-50 px-1.5 py-0.5 text-[10px] font-medium text-green-700 dark:border-green-700 dark:bg-green-950 dark:text-green-300">
+    <span className="inline-flex items-center rounded-sm bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wider text-primary ring-1 ring-inset ring-primary/20">
       Open
     </span>
   );
@@ -57,13 +57,13 @@ function StatusBadge({ status }: { status: string }) {
 function TypeBadge({ type }: { type: string }) {
   if (type === 'enhancement') {
     return (
-      <span className="inline-flex items-center rounded-full border border-blue-300 bg-blue-50 px-1.5 py-0.5 text-[10px] font-medium text-blue-700 dark:border-blue-700 dark:bg-blue-950 dark:text-blue-300">
+      <span className="inline-flex items-center rounded-sm px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wider text-muted-foreground ring-1 ring-inset ring-border">
         Enhancement
       </span>
     );
   }
   return (
-    <span className="inline-flex items-center rounded-full border border-red-300 bg-red-50 px-1.5 py-0.5 text-[10px] font-medium text-red-700 dark:border-red-700 dark:bg-red-950 dark:text-red-300">
+    <span className="inline-flex items-center rounded-sm px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wider text-destructive ring-1 ring-inset ring-destructive/20">
       Bug
     </span>
   );
@@ -78,31 +78,42 @@ function AnnotationCard({
 }) {
   return (
     <button
-      className="w-full rounded border border-border bg-card px-3 py-2 text-left transition-colors hover:bg-accent"
+      className="group w-full border-b border-border px-1 py-3 text-left transition-colors last:border-b-0 hover:bg-muted/50"
       onClick={() => onSelect(annotation.id)}
     >
       <div className="flex items-center justify-between">
-        <span className="text-sm font-medium">{annotation.id}</span>
-        <span className="text-xs text-muted-foreground">
+        <span className="text-sm font-medium text-foreground group-hover:text-primary">
+          {annotation.id}
+        </span>
+        <span className="font-display text-xs italic text-muted-foreground">
           &lt;{annotation.tagName}&gt;
         </span>
       </div>
-      <div className="mt-1 flex items-center gap-1.5">
+      <div className="mt-1.5 flex items-center gap-1.5">
         <StatusBadge status={annotation.status ?? 'open'} />
         {annotation.type && <TypeBadge type={annotation.type} />}
       </div>
       {annotation.sourceFile && (
-        <div className="mt-1 text-xs text-muted-foreground">
+        <div className="mt-1.5 text-xs text-muted-foreground">
           {annotation.sourceFile}
           {annotation.sourceLine != null && `:${annotation.sourceLine}`}
         </div>
       )}
       {annotation.createdAt && (
-        <div className="mt-0.5 text-xs text-muted-foreground">
+        <div className="mt-0.5 text-[11px] text-muted-foreground/70">
           {new Date(annotation.createdAt).toLocaleDateString()}
         </div>
       )}
     </button>
+  );
+}
+
+function SectionHeading({ children }: { children: React.ReactNode }) {
+  return (
+    <h2 className="mb-1 flex items-center gap-3 text-[10px] font-medium uppercase tracking-[0.12em] text-muted-foreground">
+      <span>{children}</span>
+      <span className="h-px flex-1 bg-border" />
+    </h2>
   );
 }
 
@@ -142,22 +153,22 @@ export function IndexPage({ onBack, onSelect, onSettings }: IndexPageProps) {
   );
 
   return (
-    <div className="p-4">
-      <div className="mb-3 flex items-center gap-1.5">
+    <div className="px-5 py-6">
+      <div className="mb-5 flex items-center gap-2">
         <Button
           variant="ghost"
           size="icon"
-          className="size-7"
+          className="size-7 hover:text-primary"
           onClick={onBack}
           title="Back"
         >
           <ArrowLeft className="size-4" />
         </Button>
-        <h1 className="text-lg font-semibold">Annotations</h1>
+        <h1 className="font-display text-xl text-foreground">Annotations</h1>
         <Button
           variant="ghost"
           size="icon"
-          className="ml-auto size-7"
+          className="ml-auto size-7 hover:text-primary"
           onClick={onSettings}
           title="Settings"
         >
@@ -170,23 +181,23 @@ export function IndexPage({ onBack, onSelect, onSettings }: IndexPageProps) {
       )}
 
       {status === 'error' && (
-        <div className="rounded border border-red-200 bg-red-50 px-2 py-1.5 text-xs text-red-800 dark:border-red-800 dark:bg-red-950 dark:text-red-200">
+        <div className="border-l-2 border-destructive bg-destructive/5 px-3 py-2 text-xs text-destructive">
           {error}
         </div>
       )}
 
       {status === 'loaded' && annotations.length === 0 && (
-        <p className="text-sm text-muted-foreground">No annotations found.</p>
+        <p className="py-8 text-center text-sm text-muted-foreground">
+          No annotations yet.
+        </p>
       )}
 
       {status === 'loaded' && annotations.length > 0 && (
-        <div className="space-y-4">
+        <div className="space-y-5">
           {openAnnotations.length > 0 && (
             <div>
-              <h2 className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                Open
-              </h2>
-              <div className="space-y-1.5">
+              <SectionHeading>Open</SectionHeading>
+              <div>
                 {openAnnotations.map((a) => (
                   <AnnotationCard
                     key={a.id}
@@ -200,10 +211,8 @@ export function IndexPage({ onBack, onSelect, onSettings }: IndexPageProps) {
 
           {completedAnnotations.length > 0 && (
             <div>
-              <h2 className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                Closed
-              </h2>
-              <div className="space-y-1.5">
+              <SectionHeading>Closed</SectionHeading>
+              <div>
                 {completedAnnotations.map((a) => (
                   <AnnotationCard
                     key={a.id}

@@ -69,6 +69,8 @@ export type ClaudeOptions = {
   claudeFlags: string;
 };
 
+export type ThemePreference = 'system' | 'light' | 'dark';
+
 export const CLAUDE_DEFAULTS: ClaudeOptions = {
   model: '',
   continue: false,

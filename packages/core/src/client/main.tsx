@@ -3,6 +3,16 @@ import ReactDOM from 'react-dom/client';
 import App from './App';
 
 async function init() {
+  // Load editorial fonts (document-level so they're available inside shadow DOM)
+  if (!document.querySelector('link[data-devinspector-fonts]')) {
+    const fontLink = document.createElement('link');
+    fontLink.rel = 'stylesheet';
+    fontLink.href =
+      'https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,200..700;1,9..40,200..700&family=Instrument+Serif:ital@0;1&display=swap';
+    fontLink.dataset.devinspectorFonts = '';
+    document.head.appendChild(fontLink);
+  }
+
   // Fetch pre-built CSS from the vite plugin endpoint
   const cssRes = await fetch('/@devinspector/client.css');
   const cssText = await cssRes.text();
