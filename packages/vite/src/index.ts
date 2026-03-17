@@ -250,6 +250,9 @@ function unquoteYaml(value: string): string {
 const defaultSettings = {
   terminal: '/Applications/Terminal.app',
   theme: 'system',
+  alwaysOnTop: false,
+  widgetAnchor: 'bottom right',
+  panelAnchor: 'right',
   claude: {
     model: '',
     continue: false,

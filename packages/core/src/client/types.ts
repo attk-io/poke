@@ -24,6 +24,7 @@ export type PageState =
   | { page: 'detail'; element?: CapturedElement; annotationId?: string }
   | { page: 'index' }
   | { page: 'send-confirm'; annotationId: string }
+  | { page: 'batch-send-confirm'; annotationIds: string[] }
   | { page: 'settings' };
 
 export type AnnotationSummary = {
@@ -64,3 +65,13 @@ export type ClaudeOptions = {
 };
 
 export type ThemePreference = 'system' | 'light' | 'dark';
+
+export type WidgetAnchor =
+  | 'top left'
+  | 'top'
+  | 'top right'
+  | 'bottom right'
+  | 'bottom'
+  | 'bottom left';
+
+export type PanelAnchor = 'left' | 'right';

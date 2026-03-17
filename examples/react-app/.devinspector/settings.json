@@ -1,6 +1,9 @@
 {
   "terminal": "/Applications/iTerm.app",
-  "theme": "system",
+  "theme": "dark",
+  "alwaysOnTop": false,
+  "widgetAnchor": "bottom right",
+  "panelAnchor": "right",
   "claude": {
     "model": "",
     "continue": false,

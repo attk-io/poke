@@ -1,9 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ChevronRight,
   Crosshair,
+  SquareTerminal,
   SlidersVertical,
+  Trash2,
+  X,
 } from 'lucide-react';
 import { Button } from '../components/ui/button';
 import * as api from '../api';
@@ -14,6 +17,7 @@ type IndexPageProps = {
   onSelect: (id: string) => void;
   onSettings: () => void;
   onInspect: () => void;
+  onBatchSend: (ids: string[]) => void;
 };
 
 type RawAnnotation = {
@@ -79,46 +83,67 @@ function TypeBadge({ type }: { type: string }) {
 function AnnotationCard({
   annotation,
   onSelect,
+  selected,
+  onToggle,
 }: {
   annotation: AnnotationSummary;
   onSelect: (id: string) => void;
+  selected: boolean;
+  onToggle: () => void;
 }) {
   return (
-    <button
+    <div
       data-slot="annotation-card"
-      className="group w-full rounded-lg border border-transparent px-2 py-2.5 text-left transition-colors"
-      onClick={() => onSelect(annotation.id)}
+      className={`group flex w-full items-start gap-2 rounded-lg border px-2 py-2.5 text-left transition-colors ${
+        selected ? 'border-primary/30 bg-primary/5' : 'border-transparent'
+      }`}
     >
-      <div className="flex items-center justify-between">
-        <span className="text-sm font-medium text-foreground group-hover:text-primary">
-          {annotation.id}
-        </span>
-        <div className="flex items-center gap-1.5">
-          <StatusBadge status={annotation.status ?? 'open'} />
-          {annotation.type && <TypeBadge type={annotation.type} />}
+      <label
+        className="mt-0.5 flex shrink-0 cursor-pointer items-center"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <input
+          type="checkbox"
+          checked={selected}
+          onChange={onToggle}
+          className="size-3 cursor-pointer rounded border-border accent-primary"
+        />
+      </label>
+      <button
+        className="min-w-0 flex-1 text-left"
+        onClick={() => onSelect(annotation.id)}
+      >
+        <div className="flex items-center justify-between">
+          <span className="text-sm font-medium text-foreground group-hover:text-primary">
+            {annotation.id}
+          </span>
+          <div className="flex items-center gap-1.5">
+            <StatusBadge status={annotation.status ?? 'open'} />
+            {annotation.type && <TypeBadge type={annotation.type} />}
+          </div>
         </div>
-      </div>
-      {annotation.prompt && (
-        <p className="mt-1.5 line-clamp-2 text-xs text-muted-foreground">
-          {annotation.prompt}
-        </p>
-      )}
-      {annotation.sourceFile && (
-        <div className="mt-1.5 text-xs text-muted-foreground">
-          {annotation.sourceFile}
-          {annotation.sourceLine != null && `:${annotation.sourceLine}`}
-        </div>
-      )}
-      {annotation.createdAt && (
-        <div className="mt-0.5 text-[11px] text-muted-foreground/70">
-          {new Date(annotation.createdAt).toLocaleDateString()}{' '}
-          {new Date(annotation.createdAt).toLocaleTimeString([], {
-            hour: 'numeric',
-            minute: '2-digit',
-          })}
-        </div>
-      )}
-    </button>
+        {annotation.prompt && (
+          <p className="mt-1.5 line-clamp-2 text-xs text-muted-foreground">
+            {annotation.prompt}
+          </p>
+        )}
+        {annotation.sourceFile && (
+          <div className="mt-1.5 text-xs text-muted-foreground">
+            {annotation.sourceFile}
+            {annotation.sourceLine != null && `:${annotation.sourceLine}`}
+          </div>
+        )}
+        {annotation.createdAt && (
+          <div className="mt-0.5 text-[11px] text-muted-foreground/70">
+            {new Date(annotation.createdAt).toLocaleDateString()}{' '}
+            {new Date(annotation.createdAt).toLocaleTimeString([], {
+              hour: 'numeric',
+              minute: '2-digit',
+            })}
+          </div>
+        )}
+      </button>
+    </div>
   );
 }
 
@@ -127,26 +152,100 @@ function SectionHeading({
   count,
   collapsed,
   onToggle,
+  allSelected,
+  someSelected,
+  onSelectAll,
 }: {
   children: React.ReactNode;
   count: number;
   collapsed: boolean;
   onToggle: () => void;
+  allSelected: boolean;
+  someSelected: boolean;
+  onSelectAll: () => void;
+}) {
+  const checkboxRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (checkboxRef.current) {
+      checkboxRef.current.indeterminate = someSelected && !allSelected;
+    }
+  }, [someSelected, allSelected]);
+
+  return (
+    <div className="mb-1 flex w-full items-center gap-2 px-2 text-[10px] font-medium uppercase tracking-[0.12em] text-muted-foreground">
+      {count > 0 && (
+        <label
+          className="flex shrink-0 cursor-pointer items-center"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <input
+            ref={checkboxRef}
+            type="checkbox"
+            checked={allSelected && count > 0}
+            onChange={onSelectAll}
+            className="size-3 cursor-pointer rounded border-border accent-primary"
+          />
+        </label>
+      )}
+      <button
+        type="button"
+        className="flex flex-1 items-center gap-3"
+        onClick={onToggle}
+      >
+        <ChevronRight
+          className={`size-3 transition-transform ${collapsed ? '' : 'rotate-90'}`}
+        />
+        <span>
+          {children} ({count})
+        </span>
+        <span className="h-px flex-1 bg-border" />
+      </button>
+    </div>
+  );
+}
+
+function DeleteConfirmDialog({
+  count,
+  onConfirm,
+  onCancel,
+  deleting,
+}: {
+  count: number;
+  onConfirm: () => void;
+  onCancel: () => void;
+  deleting: boolean;
 }) {
   return (
-    <button
-      type="button"
-      className="mb-1 flex w-full items-center gap-3 text-[10px] font-medium uppercase tracking-[0.12em] text-muted-foreground"
-      onClick={onToggle}
-    >
-      <ChevronRight
-        className={`size-3 transition-transform ${collapsed ? '' : 'rotate-90'}`}
-      />
-      <span>
-        {children} ({count})
-      </span>
-      <span className="h-px flex-1 bg-border" />
-    </button>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
+      <div className="mx-4 w-full max-w-sm rounded-lg border border-border bg-background p-5 shadow-lg">
+        <h2 className="mb-2 text-sm font-medium text-foreground">
+          Delete {count} annotation{count !== 1 ? 's' : ''}?
+        </h2>
+        <p className="mb-4 text-xs text-muted-foreground">
+          This cannot be undone. The annotation file{count !== 1 ? 's' : ''}{' '}
+          will be permanently deleted.
+        </p>
+        <div className="flex justify-end gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={onCancel}
+            disabled={deleting}
+          >
+            Cancel
+          </Button>
+          <Button
+            variant="destructive"
+            size="sm"
+            onClick={onConfirm}
+            disabled={deleting}
+          >
+            {deleting ? 'Deleting...' : 'Delete'}
+          </Button>
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -155,6 +254,7 @@ export function IndexPage({
   onSelect,
   onSettings,
   onInspect,
+  onBatchSend,
 }: IndexPageProps) {
   const [annotations, setAnnotations] = useState<AnnotationSummary[]>([]);
   const [status, setStatus] = useState<'loading' | 'loaded' | 'error'>(
@@ -163,6 +263,11 @@ export function IndexPage({
   const [error, setError] = useState('');
   const [openCollapsed, setOpenCollapsed] = useState(false);
   const [closedCollapsed, setClosedCollapsed] = useState(true);
+
+  // Selection state
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [deleteConfirm, setDeleteConfirm] = useState<string[] | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
     api
@@ -174,6 +279,7 @@ export function IndexPage({
           return;
         }
         setAnnotations((data as RawAnnotation[]).map(toSummary));
+        setSelectedIds(new Set());
         setStatus('loaded');
       })
       .catch((err: unknown) => {
@@ -181,6 +287,54 @@ export function IndexPage({
         setError(String(err));
       });
   }, []);
+
+  function toggleSelection(id: string) {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) {
+        next.delete(id);
+      } else {
+        next.add(id);
+      }
+      return next;
+    });
+  }
+
+  function selectAll(ids: string[]) {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      for (const id of ids) next.add(id);
+      return next;
+    });
+  }
+
+  function deselectAll(ids: string[]) {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      for (const id of ids) next.delete(id);
+      return next;
+    });
+  }
+
+  function handleDeleteConfirm() {
+    if (!deleteConfirm) return;
+    setDeleting(true);
+    api
+      .deleteAnnotations(deleteConfirm)
+      .then((result) => {
+        if (result.ok && result.deleted) {
+          const deletedSet = new Set(result.deleted);
+          setAnnotations((prev) => prev.filter((a) => !deletedSet.has(a.id)));
+          setSelectedIds(new Set());
+        }
+        setDeleteConfirm(null);
+        setDeleting(false);
+      })
+      .catch(() => {
+        setDeleteConfirm(null);
+        setDeleting(false);
+      });
+  }
 
   const sortedByNewest = [...annotations].sort(
     (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
@@ -191,6 +345,19 @@ export function IndexPage({
   const completedAnnotations = sortedByNewest.filter(
     (a) => a.status === 'complete' || a.status === 'canceled',
   );
+
+  const openIds = openAnnotations.map((a) => a.id);
+  const closedIds = completedAnnotations.map((a) => a.id);
+  const someOpenSelected =
+    openIds.length > 0 && openIds.some((id) => selectedIds.has(id));
+  const allOpenSelected =
+    openIds.length > 0 && openIds.every((id) => selectedIds.has(id));
+  const someClosedSelected =
+    closedIds.length > 0 && closedIds.some((id) => selectedIds.has(id));
+  const allClosedSelected =
+    closedIds.length > 0 && closedIds.every((id) => selectedIds.has(id));
+
+  const hasSelection = selectedIds.size > 0;
 
   return (
     <div className="flex h-full flex-col overflow-hidden">
@@ -233,6 +400,15 @@ export function IndexPage({
                 count={openAnnotations.length}
                 collapsed={openCollapsed}
                 onToggle={() => setOpenCollapsed((v) => !v)}
+                allSelected={allOpenSelected}
+                someSelected={someOpenSelected}
+                onSelectAll={() => {
+                  if (allOpenSelected) {
+                    deselectAll(openIds);
+                  } else {
+                    selectAll(openIds);
+                  }
+                }}
               >
                 Open
               </SectionHeading>
@@ -244,6 +420,8 @@ export function IndexPage({
                         key={a.id}
                         annotation={a}
                         onSelect={onSelect}
+                        selected={selectedIds.has(a.id)}
+                        onToggle={() => toggleSelection(a.id)}
                       />
                     ))}
                   </div>
@@ -259,6 +437,15 @@ export function IndexPage({
                 count={completedAnnotations.length}
                 collapsed={closedCollapsed}
                 onToggle={() => setClosedCollapsed((v) => !v)}
+                allSelected={allClosedSelected}
+                someSelected={someClosedSelected}
+                onSelectAll={() => {
+                  if (allClosedSelected) {
+                    deselectAll(closedIds);
+                  } else {
+                    selectAll(closedIds);
+                  }
+                }}
               >
                 Closed
               </SectionHeading>
@@ -270,6 +457,8 @@ export function IndexPage({
                         key={a.id}
                         annotation={a}
                         onSelect={onSelect}
+                        selected={selectedIds.has(a.id)}
+                        onToggle={() => toggleSelection(a.id)}
                       />
                     ))}
                   </div>
@@ -283,20 +472,67 @@ export function IndexPage({
         )}
       </div>
 
+      {/* Action bar */}
       <div className="flex shrink-0 items-center gap-2 border-t border-border px-5 py-4">
-        <Button onClick={onInspect} className="flex-1">
-          <Crosshair className="size-4" />
-          Select Element
-        </Button>
-        <Button
-          variant="outline"
-          size="icon"
-          onClick={onSettings}
-          title="Settings"
-        >
-          <SlidersVertical className="size-4" />
-        </Button>
+        {hasSelection ? (
+          <>
+            <span className="text-xs text-muted-foreground">
+              {selectedIds.size} selected
+            </span>
+            <div className="flex-1" />
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => onBatchSend([...selectedIds])}
+            >
+              <SquareTerminal className="size-3.5" />
+              Send to Claude
+            </Button>
+            <Button
+              variant="destructive"
+              size="sm"
+              onClick={() => setDeleteConfirm([...selectedIds])}
+            >
+              <Trash2 className="size-3.5" />
+              Delete
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="size-7"
+              onClick={() => setSelectedIds(new Set())}
+              title="Clear selection"
+            >
+              <X className="size-3.5" />
+            </Button>
+          </>
+        ) : (
+          <>
+            <Button onClick={onInspect} className="flex-1">
+              <Crosshair className="size-4" />
+              Select Element
+            </Button>
+            <Button
+              variant="outline"
+              size="icon"
+              onClick={onSettings}
+              title="Settings"
+            >
+              <SlidersVertical className="size-4" />
+            </Button>
+          </>
+        )}
       </div>
+
+      {/* Delete confirmation dialog */}
+      {deleteConfirm && (
+        <DeleteConfirmDialog
+          count={deleteConfirm.length}
+          onConfirm={handleDeleteConfirm}
+          onCancel={() => setDeleteConfirm(null)}
+          deleting={deleting}
+        />
+      )}
     </div>
   );
 }

@@ -319,6 +319,127 @@ export function createDevInspectorMiddleware(projectRoot: string) {
         return;
       }
 
+      // Delete annotations
+      if (
+        req.method === 'POST' &&
+        reqUrl === '/devinspector/delete-annotations'
+      ) {
+        const rawBody = await readBody(req);
+        const parsedBody: unknown = JSON.parse(rawBody);
+        const bodyObj = isRecord(parsedBody) ? parsedBody : {};
+        const ids = Array.isArray(bodyObj.ids) ? bodyObj.ids : [];
+        if (ids.length === 0) {
+          res.statusCode = 400;
+          res.end(
+            JSON.stringify({ ok: false, error: 'Missing or empty ids array' }),
+          );
+          return;
+        }
+
+        const annotationsDir = path.join(
+          projectRoot,
+          '.devinspector',
+          'annotations',
+        );
+        const deleted: string[] = [];
+        for (const rawId of ids) {
+          if (typeof rawId !== 'string') continue;
+          const sanitizedId = path.basename(rawId);
+          const filePath = path.join(annotationsDir, `${sanitizedId}.md`);
+          if (fs.existsSync(filePath)) {
+            fs.unlinkSync(filePath);
+            deleted.push(sanitizedId);
+          }
+        }
+
+        res.statusCode = 200;
+        res.end(JSON.stringify({ ok: true, deleted }));
+        return;
+      }
+
+      // Batch launch Claude
+      if (
+        req.method === 'POST' &&
+        reqUrl === '/devinspector/launch-claude-batch'
+      ) {
+        const rawBody = await readBody(req);
+        const parsedBody: unknown = JSON.parse(rawBody);
+        const bodyObj = isRecord(parsedBody) ? parsedBody : {};
+        const annotationIds = Array.isArray(bodyObj.annotationIds)
+          ? bodyObj.annotationIds
+          : [];
+        const claudeOptions: unknown = bodyObj.claudeOptions;
+
+        if (annotationIds.length === 0) {
+          res.statusCode = 400;
+          res.end(
+            JSON.stringify({
+              ok: false,
+              error: 'Missing or empty annotationIds array',
+            }),
+          );
+          return;
+        }
+
+        const annotationsDir = path.join(
+          projectRoot,
+          '.devinspector',
+          'annotations',
+        );
+        const promptParts: string[] = [];
+
+        for (const rawId of annotationIds) {
+          if (typeof rawId !== 'string') continue;
+          const sanitizedId = path.basename(rawId);
+          const filePath = path.join(annotationsDir, `${sanitizedId}.md`);
+          if (!fs.existsSync(filePath)) continue;
+
+          const content = fs.readFileSync(filePath, 'utf-8');
+          const { frontmatter, body: annotationBody } =
+            parseFrontmatter(content);
+          const prompt = buildPromptFromAnnotation(
+            frontmatter,
+            annotationBody,
+            filePath,
+          );
+          promptParts.push(`---\n\nAnnotation: ${sanitizedId}\n\n${prompt}`);
+        }
+
+        if (promptParts.length === 0) {
+          res.statusCode = 404;
+          res.end(
+            JSON.stringify({
+              ok: false,
+              error: 'No valid annotations found',
+            }),
+          );
+          return;
+        }
+
+        const combinedPrompt = promptParts.join('\n\n');
+        const settings = loadSettings(projectRoot);
+        const effectiveClaudeOptions =
+          claudeOptions && isRecord(claudeOptions)
+            ? deepMerge(defaultSettings.claude, claudeOptions)
+            : settings.claude;
+        const flags = buildFlags(effectiveClaudeOptions);
+
+        await launchInTerminal(
+          projectRoot,
+          combinedPrompt,
+          settings.terminal,
+          flags,
+        );
+        res.statusCode = 200;
+        res.end(
+          JSON.stringify({
+            ok: true,
+            message: `Launched Claude Code with ${promptParts.length} annotations`,
+          }),
+        );
+        return;
+      }
+
       // Unknown devinspector route
       next();
     } catch (err) {

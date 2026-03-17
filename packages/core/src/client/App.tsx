@@ -4,12 +4,15 @@ import type {
   NavState,
   NavAction,
   ThemePreference,
+  WidgetAnchor,
+  PanelAnchor,
 } from './types';
 import { Widget } from './components/Widget';
 import { Drawer } from './components/Drawer';
 import { IndexPage } from './pages/IndexPage';
 import { DetailPage } from './pages/DetailPage';
 import { SendConfirmPage } from './pages/SendConfirmPage';
+import { BatchSendConfirmPage } from './pages/BatchSendConfirmPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { activate as activateInspector } from './inspector';
 import { getSettings } from './api';
@@ -52,23 +55,61 @@ function useSystemDarkMode(): boolean {
   return isDark;
 }
 
+function widgetAnchorStyles(anchor: WidgetAnchor): React.CSSProperties {
+  const base: React.CSSProperties = { position: 'fixed', zIndex: 1 };
+  switch (anchor) {
+    case 'top left':
+      return { ...base, top: '16px', left: '16px' };
+    case 'top':
+      return {
+        ...base,
+        top: '16px',
+        left: '50%',
+        transform: 'translateX(-50%)',
+      };
+    case 'top right':
+      return { ...base, top: '16px', right: '16px' };
+    case 'bottom left':
+      return { ...base, bottom: '16px', left: '16px' };
+    case 'bottom':
+      return {
+        ...base,
+        bottom: '16px',
+        left: '50%',
+        transform: 'translateX(-50%)',
+      };
+    case 'bottom right':
+    default:
+      return { ...base, bottom: '16px', right: '16px' };
+  }
+}
+
 export default function App() {
   const [nav, dispatch] = useReducer(navReducer, initialNav);
-  const [drawerOpen, setDrawerOpen] = useState(true);
+  const [drawerOpen, setDrawerOpen] = useState(false);
   const [inspecting, setInspecting] = useState(false);
   const pageState = nav.current;
 
   const [theme, setTheme] = useState<ThemePreference>('system');
+  const [alwaysOnTop, setAlwaysOnTop] = useState(false);
+  const [widgetAnchor, setWidgetAnchor] =
+    useState<WidgetAnchor>('bottom right');
+  const [panelAnchor, setPanelAnchor] = useState<PanelAnchor>('right');
   const systemIsDark = useSystemDarkMode();
 
   const resolvedDark = theme === 'dark' || (theme === 'system' && systemIsDark);
 
-  // Load theme preference from settings on mount
+  // Load settings on mount
   useEffect(() => {
     getSettings()
       .then((data: unknown) => {
         const d = data as {
-          settings?: { theme?: ThemePreference };
+          settings?: {
+            theme?: ThemePreference;
+            alwaysOnTop?: boolean;
+            widgetAnchor?: WidgetAnchor;
+            panelAnchor?: PanelAnchor;
+          };
           ok?: false;
         };
         if (d.ok === false) return;
@@ -80,12 +121,21 @@ export default function App() {
         ) {
           setTheme(d.settings.theme);
         }
+        if (typeof d.settings?.alwaysOnTop === 'boolean') {
+          setAlwaysOnTop(d.settings.alwaysOnTop);
+        }
+        if (d.settings?.widgetAnchor) {
+          setWidgetAnchor(d.settings.widgetAnchor);
+        }
+        if (d.settings?.panelAnchor) {
+          setPanelAnchor(d.settings.panelAnchor);
+        }
       })
       .catch(() => {});
   }, []);
 
   const handleInspect = useCallback(() => {
-    setDrawerOpen(false);
+    if (!alwaysOnTop) setDrawerOpen(false);
     setInspecting(true);
     activateInspector(
       (element: CapturedElement) => {
@@ -101,10 +151,10 @@ export default function App() {
         setInspecting(false);
       },
     );
-  }, []);
+  }, [alwaysOnTop]);
 
   function handleReinspect(annotationId?: string) {
-    setDrawerOpen(false);
+    if (!alwaysOnTop) setDrawerOpen(false);
     setInspecting(true);
     activateInspector(
       (element: CapturedElement) => {
@@ -158,6 +208,12 @@ export default function App() {
               dispatch({ type: 'navigate', to: { page: 'settings' } })
             }
             onInspect={handleInspect}
+            onBatchSend={(ids) =>
+              dispatch({
+                type: 'navigate',
+                to: { page: 'batch-send-confirm', annotationIds: ids },
+              })
+            }
           />
         );
 
@@ -169,12 +225,26 @@ export default function App() {
           />
         );
 
+      case 'batch-send-confirm':
+        return (
+          <BatchSendConfirmPage
+            annotationIds={pageState.annotationIds}
+            onBack={() => dispatch({ type: 'go_back' })}
+          />
+        );
+
       case 'settings':
         return (
           <SettingsPage
             onBack={() => dispatch({ type: 'go_back' })}
             theme={theme}
             onThemeChange={setTheme}
+            alwaysOnTop={alwaysOnTop}
+            onAlwaysOnTopChange={setAlwaysOnTop}
+            widgetAnchor={widgetAnchor}
+            onWidgetAnchorChange={setWidgetAnchor}
+            panelAnchor={panelAnchor}
+            onPanelAnchorChange={setPanelAnchor}
           />
         );
     }
@@ -182,17 +252,11 @@ export default function App() {
 
   return (
     <div className={resolvedDark ? 'dark' : ''}>
-      {/* Floating widget — bottom right */}
+      {/* Floating widget */}
       {!inspecting && !drawerOpen && (
-        <div
-          style={{
-            position: 'fixed',
-            bottom: '16px',
-            right: '16px',
-            zIndex: 1,
-          }}
-        >
+        <div style={widgetAnchorStyles(widgetAnchor)}>
           <Widget
+            anchor={widgetAnchor}
             onOpen={() => {
               dispatch({
                 type: 'restore',
@@ -207,8 +271,9 @@ export default function App() {
 
       {/* Side drawer */}
       <Drawer
-        open={drawerOpen && !inspecting}
+        open={drawerOpen && (!inspecting || alwaysOnTop)}
         onClose={() => setDrawerOpen(false)}
+        side={panelAnchor}
       >
         {renderPage()}
       </Drawer>

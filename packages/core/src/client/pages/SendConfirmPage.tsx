@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ArrowLeft, Send } from 'lucide-react';
+import { ArrowLeft, SquareTerminal } from 'lucide-react';
 import { Button } from '../components/ui/button';
 import { ClaudeOptionsControls } from '../components/ClaudeOptionsControls';
 import * as api from '../api';
@@ -464,7 +464,7 @@ export function SendConfirmPage({
         onClick={handleSend}
         disabled={sendStatus === 'sending' || sendStatus === 'sent'}
       >
-        <Send className="size-4" />
+        <SquareTerminal className="size-4" />
         {sendStatus === 'sending'
           ? 'Sending...'
           : sendStatus === 'sent'

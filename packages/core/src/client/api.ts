@@ -49,6 +49,37 @@ export async function launchClaude(
   };
 }
 
+export async function deleteAnnotations(
+  ids: string[],
+): Promise<{ ok: boolean; deleted?: string[]; error?: string }> {
+  const res = await fetch(`${getApiUrl()}/delete-annotations`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ids }),
+  });
+  return (await res.json()) as {
+    ok: boolean;
+    deleted?: string[];
+    error?: string;
+  };
+}
+
+export async function launchClaudeBatch(
+  annotationIds: string[],
+  claudeOptions?: ClaudeOptions,
+): Promise<{ ok: boolean; message?: string; error?: string }> {
+  const res = await fetch(`${getApiUrl()}/launch-claude-batch`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ annotationIds, claudeOptions }),
+  });
+  return (await res.json()) as {
+    ok: boolean;
+    message?: string;
+    error?: string;
+  };
+}
+
 export async function getSettings(): Promise<unknown> {
   const res = await fetch(`${getApiUrl()}/get-settings`);
   return (await res.json()) as unknown;
