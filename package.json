@@ -8,9 +8,10 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
+    "dev": "bun --filter @devinspector/example-react dev",
     "fmt": "prettier --write .",
     "prepare": "husky",
-    "example:react": "bun --filter @devinspector/example-react dev"
+    "dev:react": "bun --filter @devinspector/example-react dev"
   },
   "devDependencies": {
     "@eslint/js": "^9",
