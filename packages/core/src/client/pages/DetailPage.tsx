@@ -1,9 +1,10 @@
-import { useEffect, useState, useCallback } from 'react';
-import { ArrowLeft, Crosshair, Send } from 'lucide-react';
+import { useEffect, useState, useCallback, useMemo, useRef } from 'react';
+import { ArrowLeft, Crosshair, SquareTerminal } from 'lucide-react';
 import { Button } from '../components/ui/button';
 import { Switch } from '../components/ui/switch';
 import * as api from '../api';
 import type { CapturedElement } from '../types';
+import { debounce } from '../lib/debounce';
 import { generateCodename } from '../lib/generate-codename';
 import {
   serializeAnnotation,
@@ -160,7 +161,7 @@ function StatusMessage({
   variant,
   children,
 }: {
-  variant: 'success' | 'error';
+  variant: 'success' | 'error' | 'neutral';
   children: React.ReactNode;
 }) {
   return (
@@ -168,12 +169,31 @@ function StatusMessage({
       className={`mb-3 border-l-2 px-3 py-2 text-xs ${
         variant === 'success'
           ? 'border-primary bg-brand-light/40 text-brand-muted dark:border-primary dark:bg-primary/10 dark:text-primary'
-          : 'border-destructive bg-destructive/5 text-destructive'
+          : variant === 'error'
+            ? 'border-destructive bg-destructive/5 text-destructive'
+            : 'border-muted-foreground/30 bg-muted text-muted-foreground'
       }`}
     >
       {children}
     </div>
   );
+}
+
+function formatRelativeTime(date: Date): string {
+  const seconds = Math.floor((Date.now() - date.getTime()) / 1000);
+  if (seconds < 10) return 'Saved seconds ago';
+  if (seconds < 60) return `Saved ${seconds}s ago`;
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 60) return `Saved ${minutes}m ago`;
+  const hours = Math.floor(minutes / 60);
+  return `Saved ${hours}h ago`;
+}
+
+function trimAnnotationPath(absolutePath: string): string {
+  const marker = '.devinspector/';
+  const idx = absolutePath.indexOf(marker);
+  if (idx === -1) return absolutePath;
+  return './' + absolutePath.slice(idx);
 }
 
 export function DetailPage({
@@ -196,6 +216,7 @@ export function DetailPage({
   const [meta, setMeta] = useState<AnnotationMeta>({
     ...DEFAULT_ANNOTATION_META,
   });
+  const [filePath, setFilePath] = useState<string | undefined>(undefined);
   const needsLoad = !element && !!initialAnnotationId;
 
   const [loadStatus, setLoadStatus] = useState<
@@ -205,7 +226,22 @@ export function DetailPage({
     'idle' | 'saving' | 'saved' | 'error'
   >('idle');
   const [saveMessage, setSaveMessage] = useState('');
+  const [createMessage, setCreateMessage] = useState('');
+  const [lastSavedAt, setLastSavedAt] = useState<Date | null>(null);
+  const [relativeTime, setRelativeTime] = useState('');
   const [loadError, setLoadError] = useState('');
+
+  // Refs for auto-save (avoid stale closures in debounced callback)
+  const annotationIdRef = useRef(annotationId);
+  annotationIdRef.current = annotationId;
+  const dataRef = useRef(data);
+  dataRef.current = data;
+  const fieldsRef = useRef(fields);
+  fieldsRef.current = fields;
+  const metaRef = useRef(meta);
+  metaRef.current = meta;
+  const createdAtRef = useRef(createdAt);
+  createdAtRef.current = createdAt;
 
   useEffect(() => {
     if (element || !initialAnnotationId) return;
@@ -240,17 +276,79 @@ export function DetailPage({
       });
   }, [element, initialAnnotationId]);
 
-  const toggleField = useCallback((key: AnnotationFieldKey) => {
-    setFields((prev) => ({ ...prev, [key]: !prev[key] }));
+  // Relative time ticker
+  useEffect(() => {
+    if (!lastSavedAt) return;
+    setRelativeTime(formatRelativeTime(lastSavedAt));
+    const interval = setInterval(() => {
+      setRelativeTime(formatRelativeTime(lastSavedAt));
+    }, 15_000);
+    return () => clearInterval(interval);
+  }, [lastSavedAt]);
+
+  const persistAnnotation = useCallback(() => {
+    const currentData = dataRef.current;
+    const currentId = annotationIdRef.current;
+    if (!currentData || !currentId) return;
+
+    setSaveStatus('saving');
+
+    const captured = detailToCapturedElement(currentData);
+    const content = serializeAnnotation(
+      captured,
+      currentId,
+      fieldsRef.current,
+      createdAtRef.current,
+      metaRef.current,
+    );
+
+    api
+      .saveAnnotation(currentId, content)
+      .then((response) => {
+        if (response.ok) {
+          setSaveStatus('saved');
+          setLastSavedAt(new Date());
+          if (response.path) {
+            setFilePath(response.path);
+          }
+        } else {
+          setSaveStatus('error');
+          setSaveMessage(response.error ?? 'Unknown error');
+        }
+      })
+      .catch((err: unknown) => {
+        setSaveStatus('error');
+        setSaveMessage(String(err));
+      });
   }, []);
 
-  function handleSave() {
+  const debouncedSave = useMemo(
+    () => debounce(persistAnnotation, 1500),
+    [persistAnnotation],
+  );
+
+  function triggerAutoSave() {
+    if (!annotationIdRef.current) return;
+    setSaveStatus('idle');
+    debouncedSave();
+  }
+
+  const toggleField = useCallback(
+    (key: AnnotationFieldKey) => {
+      setFields((prev) => ({ ...prev, [key]: !prev[key] }));
+      triggerAutoSave();
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  );
+
+  function handleCreate() {
     if (!data) return;
 
     setSaveStatus('saving');
     setSaveMessage('');
 
-    const codename = annotationId ?? generateCodename();
+    const codename = generateCodename();
     const captured = detailToCapturedElement(data);
     const content = serializeAnnotation(
       captured,
@@ -265,8 +363,15 @@ export function DetailPage({
       .then((response) => {
         if (response.ok) {
           setSaveStatus('saved');
-          setSaveMessage(response.path ?? '');
+          setLastSavedAt(new Date());
           setAnnotationId(codename);
+          const trimmedPath = response.path
+            ? trimAnnotationPath(response.path)
+            : '';
+          setCreateMessage(`Created annotation file: ${trimmedPath}`);
+          if (response.path) {
+            setFilePath(response.path);
+          }
         } else {
           setSaveStatus('error');
           setSaveMessage(response.error ?? 'Unknown error');
@@ -347,14 +452,16 @@ export function DetailPage({
           </h1>
         </div>
         <div className="flex gap-1.5">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleSave}
-            disabled={saveStatus === 'saving'}
-          >
-            {saveStatus === 'saving' ? 'Saving...' : 'Save'}
-          </Button>
+          {!annotationId && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleCreate}
+              disabled={saveStatus === 'saving'}
+            >
+              {saveStatus === 'saving' ? 'Creating...' : 'Create'}
+            </Button>
+          )}
           <Button
             variant="outline"
             size="sm"
@@ -363,6 +470,7 @@ export function DetailPage({
             className="hover:text-primary"
           >
             <Crosshair className="size-4" />
+            Re-Select Element
           </Button>
           {annotationId && (
             <Button
@@ -371,17 +479,29 @@ export function DetailPage({
               onClick={handleSend}
               className="hover:text-primary"
             >
-              <Send className="size-4" />
+              <SquareTerminal className="size-4" />
             </Button>
           )}
         </div>
       </div>
 
-      {saveStatus === 'saved' && (
-        <StatusMessage variant="success">Saved: {saveMessage}</StatusMessage>
+      {filePath && (
+        <code className="mb-3 block rounded bg-muted px-2.5 py-1.5 text-xs text-muted-foreground">
+          {trimAnnotationPath(filePath)}
+        </code>
+      )}
+
+      {annotationId && saveStatus === 'saved' && (
+        <StatusMessage variant="neutral">{relativeTime}</StatusMessage>
+      )}
+      {annotationId && saveStatus === 'saving' && (
+        <StatusMessage variant="neutral">Saving...</StatusMessage>
       )}
       {saveStatus === 'error' && (
         <StatusMessage variant="error">Error: {saveMessage}</StatusMessage>
+      )}
+      {createMessage && (
+        <StatusMessage variant="success">{createMessage}</StatusMessage>
       )}
 
       <SectionHeading>Details</SectionHeading>
@@ -394,12 +514,13 @@ export function DetailPage({
           <select
             className="w-full rounded border border-input bg-background px-2.5 py-1.5 text-sm text-foreground shadow-sm transition-colors focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary/30"
             value={meta.status}
-            onChange={(e) =>
+            onChange={(e) => {
               setMeta((prev) => ({
                 ...prev,
                 status: e.target.value as AnnotationStatus,
-              }))
-            }
+              }));
+              triggerAutoSave();
+            }}
           >
             <option value="open">Open</option>
             <option value="complete">Complete</option>
@@ -413,12 +534,13 @@ export function DetailPage({
           <select
             className="w-full rounded border border-input bg-background px-2.5 py-1.5 text-sm text-foreground shadow-sm transition-colors focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary/30"
             value={meta.type}
-            onChange={(e) =>
+            onChange={(e) => {
               setMeta((prev) => ({
                 ...prev,
                 type: e.target.value as AnnotationType,
-              }))
-            }
+              }));
+              triggerAutoSave();
+            }}
           >
             <option value="bug">Bug</option>
             <option value="enhancement">Enhancement</option>
@@ -435,9 +557,10 @@ export function DetailPage({
           rows={3}
           placeholder="Describe the issue or change you want"
           value={meta.prompt}
-          onChange={(e) =>
-            setMeta((prev) => ({ ...prev, prompt: e.target.value }))
-          }
+          onChange={(e) => {
+            setMeta((prev) => ({ ...prev, prompt: e.target.value }));
+            triggerAutoSave();
+          }}
         />
       </div>
 

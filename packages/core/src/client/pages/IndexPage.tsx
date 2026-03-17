@@ -286,7 +286,7 @@ export function IndexPage({
       <div className="flex shrink-0 items-center gap-2 border-t border-border px-5 py-4">
         <Button onClick={onInspect} className="flex-1">
           <Crosshair className="size-4" />
-          Inspect Element
+          Select Element
         </Button>
         <Button
           variant="outline"
