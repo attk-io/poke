@@ -1,5 +1,10 @@
 import { useEffect, useState } from 'react';
-import { ArrowLeft, Crosshair, SlidersVertical } from 'lucide-react';
+import {
+  ArrowLeft,
+  ChevronRight,
+  Crosshair,
+  SlidersVertical,
+} from 'lucide-react';
 import { Button } from '../components/ui/button';
 import * as api from '../api';
 import type { AnnotationSummary } from '../types';
@@ -30,13 +35,14 @@ function toSummary(raw: RawAnnotation): AnnotationSummary {
     createdAt: (fm.created_at as string) ?? '',
     status: (fm.status as string) ?? 'open',
     type: (fm.type as string) ?? undefined,
+    prompt: (fm.prompt as string) ?? undefined,
   };
 }
 
 function StatusBadge({ status }: { status: string }) {
   if (status === 'complete') {
     return (
-      <span className="inline-flex items-center rounded-sm px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wider text-muted-foreground ring-1 ring-inset ring-border">
+      <span className="inline-flex items-center rounded-sm px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wider bg-[oklch(0.55_0.15_300)]/10 text-[oklch(0.55_0.15_300)] ring-1 ring-inset ring-[oklch(0.55_0.15_300)]/20">
         Complete
       </span>
     );
@@ -49,7 +55,7 @@ function StatusBadge({ status }: { status: string }) {
     );
   }
   return (
-    <span className="inline-flex items-center rounded-sm bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wider text-primary ring-1 ring-inset ring-primary/20">
+    <span className="inline-flex items-center rounded-sm px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wider bg-[oklch(0.45_0.15_145)]/10 text-[oklch(0.45_0.15_145)] ring-1 ring-inset ring-[oklch(0.45_0.15_145)]/20">
       Open
     </span>
   );
@@ -58,7 +64,7 @@ function StatusBadge({ status }: { status: string }) {
 function TypeBadge({ type }: { type: string }) {
   if (type === 'enhancement') {
     return (
-      <span className="inline-flex items-center rounded-sm px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wider text-muted-foreground ring-1 ring-inset ring-border">
+      <span className="inline-flex items-center rounded-sm px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wider bg-[oklch(0.55_0.15_250)]/10 text-[oklch(0.55_0.15_250)] ring-1 ring-inset ring-[oklch(0.55_0.15_250)]/20">
         Enhancement
       </span>
     );
@@ -79,21 +85,24 @@ function AnnotationCard({
 }) {
   return (
     <button
-      className="group w-full border-b border-border px-1 py-3 text-left transition-colors last:border-b-0 hover:bg-muted/50"
+      data-slot="annotation-card"
+      className="group w-full rounded-lg border border-transparent px-2 py-2.5 text-left transition-colors"
       onClick={() => onSelect(annotation.id)}
     >
       <div className="flex items-center justify-between">
         <span className="text-sm font-medium text-foreground group-hover:text-primary">
           {annotation.id}
         </span>
-        <span className="font-display text-xs italic text-muted-foreground">
-          &lt;{annotation.tagName}&gt;
-        </span>
+        <div className="flex items-center gap-1.5">
+          <StatusBadge status={annotation.status ?? 'open'} />
+          {annotation.type && <TypeBadge type={annotation.type} />}
+        </div>
       </div>
-      <div className="mt-1.5 flex items-center gap-1.5">
-        <StatusBadge status={annotation.status ?? 'open'} />
-        {annotation.type && <TypeBadge type={annotation.type} />}
-      </div>
+      {annotation.prompt && (
+        <p className="mt-1.5 line-clamp-2 text-xs text-muted-foreground">
+          {annotation.prompt}
+        </p>
+      )}
       {annotation.sourceFile && (
         <div className="mt-1.5 text-xs text-muted-foreground">
           {annotation.sourceFile}
@@ -102,19 +111,42 @@ function AnnotationCard({
       )}
       {annotation.createdAt && (
         <div className="mt-0.5 text-[11px] text-muted-foreground/70">
-          {new Date(annotation.createdAt).toLocaleDateString()}
+          {new Date(annotation.createdAt).toLocaleDateString()}{' '}
+          {new Date(annotation.createdAt).toLocaleTimeString([], {
+            hour: 'numeric',
+            minute: '2-digit',
+          })}
         </div>
       )}
     </button>
   );
 }
 
-function SectionHeading({ children }: { children: React.ReactNode }) {
+function SectionHeading({
+  children,
+  count,
+  collapsed,
+  onToggle,
+}: {
+  children: React.ReactNode;
+  count: number;
+  collapsed: boolean;
+  onToggle: () => void;
+}) {
   return (
-    <h2 className="mb-1 flex items-center gap-3 text-[10px] font-medium uppercase tracking-[0.12em] text-muted-foreground">
-      <span>{children}</span>
+    <button
+      type="button"
+      className="mb-1 flex w-full items-center gap-3 text-[10px] font-medium uppercase tracking-[0.12em] text-muted-foreground"
+      onClick={onToggle}
+    >
+      <ChevronRight
+        className={`size-3 transition-transform ${collapsed ? '' : 'rotate-90'}`}
+      />
+      <span>
+        {children} ({count})
+      </span>
       <span className="h-px flex-1 bg-border" />
-    </h2>
+    </button>
   );
 }
 
@@ -129,6 +161,8 @@ export function IndexPage({
     'loading',
   );
   const [error, setError] = useState('');
+  const [openCollapsed, setOpenCollapsed] = useState(false);
+  const [closedCollapsed, setClosedCollapsed] = useState(true);
 
   useEffect(() => {
     api
@@ -194,35 +228,57 @@ export function IndexPage({
 
         {status === 'loaded' && annotations.length > 0 && (
           <div className="space-y-5">
-            {openAnnotations.length > 0 && (
-              <div>
-                <SectionHeading>Open</SectionHeading>
-                <div>
-                  {openAnnotations.map((a) => (
-                    <AnnotationCard
-                      key={a.id}
-                      annotation={a}
-                      onSelect={onSelect}
-                    />
-                  ))}
-                </div>
-              </div>
-            )}
+            <div>
+              <SectionHeading
+                count={openAnnotations.length}
+                collapsed={openCollapsed}
+                onToggle={() => setOpenCollapsed((v) => !v)}
+              >
+                Open
+              </SectionHeading>
+              {!openCollapsed &&
+                (openAnnotations.length > 0 ? (
+                  <div className="space-y-1">
+                    {openAnnotations.map((a) => (
+                      <AnnotationCard
+                        key={a.id}
+                        annotation={a}
+                        onSelect={onSelect}
+                      />
+                    ))}
+                  </div>
+                ) : (
+                  <p className="py-4 text-center text-sm text-muted-foreground">
+                    No open annotations
+                  </p>
+                ))}
+            </div>
 
-            {completedAnnotations.length > 0 && (
-              <div>
-                <SectionHeading>Closed</SectionHeading>
-                <div>
-                  {completedAnnotations.map((a) => (
-                    <AnnotationCard
-                      key={a.id}
-                      annotation={a}
-                      onSelect={onSelect}
-                    />
-                  ))}
-                </div>
-              </div>
-            )}
+            <div>
+              <SectionHeading
+                count={completedAnnotations.length}
+                collapsed={closedCollapsed}
+                onToggle={() => setClosedCollapsed((v) => !v)}
+              >
+                Closed
+              </SectionHeading>
+              {!closedCollapsed &&
+                (completedAnnotations.length > 0 ? (
+                  <div className="space-y-1">
+                    {completedAnnotations.map((a) => (
+                      <AnnotationCard
+                        key={a.id}
+                        annotation={a}
+                        onSelect={onSelect}
+                      />
+                    ))}
+                  </div>
+                ) : (
+                  <p className="py-4 text-center text-sm text-muted-foreground">
+                    No closed annotations
+                  </p>
+                ))}
+            </div>
           </div>
         )}
       </div>

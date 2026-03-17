@@ -36,6 +36,7 @@ export type AnnotationSummary = {
   createdAt: string;
   status?: string;
   type?: string;
+  prompt?: string;
 };
 
 export type AnnotationDetail = AnnotationSummary & {
