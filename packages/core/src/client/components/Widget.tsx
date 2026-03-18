@@ -42,7 +42,7 @@ export function Widget({ onOpen, anchor = 'bottom right' }: WidgetProps) {
           variant="ghost"
           size="icon-sm"
           onClick={onOpen}
-          title="Open DevInspector"
+          title="Open Poke"
           className="hover:text-primary"
         >
           <Crosshair className="size-4" />

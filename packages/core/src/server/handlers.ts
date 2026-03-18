@@ -33,11 +33,7 @@ function deepMerge<T extends Record<string, unknown>>(
 
 function loadSettings(projectRoot: string): Settings {
   try {
-    const settingsPath = path.join(
-      projectRoot,
-      '.devinspector',
-      'settings.json',
-    );
+    const settingsPath = path.join(projectRoot, '.poke', 'settings.json');
     const raw = fs.readFileSync(settingsPath, 'utf-8');
     const parsed: unknown = JSON.parse(raw);
     if (!isRecord(parsed)) return { ...defaultSettings };
@@ -48,7 +44,7 @@ function loadSettings(projectRoot: string): Settings {
 }
 
 function writeSettings(projectRoot: string, settings: Settings): void {
-  const settingsDir = path.join(projectRoot, '.devinspector');
+  const settingsDir = path.join(projectRoot, '.poke');
   fs.mkdirSync(settingsDir, { recursive: true });
   fs.writeFileSync(
     path.join(settingsDir, 'settings.json'),
@@ -99,9 +95,9 @@ function readBody(req: IncomingMessage): Promise<string> {
 }
 
 /**
- * Creates a Connect-compatible middleware that handles all DevInspector API routes.
+ * Creates a Connect-compatible middleware that handles all Poke API routes.
  */
-export function createDevInspectorMiddleware(projectRoot: string) {
+export function createPokeMiddleware(projectRoot: string) {
   initSettings(projectRoot);
 
   return async (
@@ -110,7 +106,7 @@ export function createDevInspectorMiddleware(projectRoot: string) {
     next: () => void,
   ) => {
     const reqUrl = req.url;
-    if (!reqUrl?.startsWith('/devinspector/')) {
+    if (!reqUrl?.startsWith('/poke/')) {
       next();
       return;
     }
@@ -130,15 +126,8 @@ export function createDevInspectorMiddleware(projectRoot: string) {
 
     try {
       // List annotations
-      if (
-        req.method === 'GET' &&
-        reqUrl.startsWith('/devinspector/list-annotations')
-      ) {
-        const annotationsDir = path.join(
-          projectRoot,
-          '.devinspector',
-          'annotations',
-        );
+      if (req.method === 'GET' && reqUrl.startsWith('/poke/list-annotations')) {
+        const annotationsDir = path.join(projectRoot, '.poke', 'annotations');
         if (!fs.existsSync(annotationsDir)) {
           res.statusCode = 200;
           res.end(JSON.stringify([]));
@@ -164,10 +153,7 @@ export function createDevInspectorMiddleware(projectRoot: string) {
       }
 
       // Get single annotation
-      if (
-        req.method === 'GET' &&
-        reqUrl.startsWith('/devinspector/get-annotation')
-      ) {
+      if (req.method === 'GET' && reqUrl.startsWith('/poke/get-annotation')) {
         const parsed = new URL(reqUrl, 'http://localhost');
         const id = parsed.searchParams.get('id') || '';
         if (!id) {
@@ -184,7 +170,7 @@ export function createDevInspectorMiddleware(projectRoot: string) {
         const sanitizedId = path.basename(id);
         const filePath = path.join(
           projectRoot,
-          '.devinspector',
+          '.poke',
           'annotations',
           `${sanitizedId}.md`,
         );
@@ -202,7 +188,7 @@ export function createDevInspectorMiddleware(projectRoot: string) {
       }
 
       // Launch Claude
-      if (req.method === 'POST' && reqUrl === '/devinspector/launch-claude') {
+      if (req.method === 'POST' && reqUrl === '/poke/launch-claude') {
         const rawBody = await readBody(req);
         const parsedBody: unknown = JSON.parse(rawBody);
         const bodyObj = isRecord(parsedBody) ? parsedBody : {};
@@ -218,7 +204,7 @@ export function createDevInspectorMiddleware(projectRoot: string) {
         const sanitizedId = path.basename(annotationId);
         const annotationFilePath = path.join(
           projectRoot,
-          '.devinspector',
+          '.poke',
           'annotations',
           `${sanitizedId}.md`,
         );
@@ -253,7 +239,7 @@ export function createDevInspectorMiddleware(projectRoot: string) {
       }
 
       // Save annotation
-      if (req.method === 'POST' && reqUrl === '/devinspector/save-annotation') {
+      if (req.method === 'POST' && reqUrl === '/poke/save-annotation') {
         const rawBody = await readBody(req);
         const parsedBody: unknown = JSON.parse(rawBody);
         const bodyObj = isRecord(parsedBody) ? parsedBody : {};
@@ -273,11 +259,7 @@ export function createDevInspectorMiddleware(projectRoot: string) {
         }
 
         const sanitizedFilename = path.basename(filename);
-        const targetDir = path.join(
-          projectRoot,
-          '.devinspector',
-          'annotations',
-        );
+        const targetDir = path.join(projectRoot, '.poke', 'annotations');
         const filePath = path.join(targetDir, `${sanitizedFilename}.md`);
 
         fs.mkdirSync(targetDir, { recursive: true });
@@ -289,10 +271,7 @@ export function createDevInspectorMiddleware(projectRoot: string) {
       }
 
       // Get settings
-      if (
-        req.method === 'GET' &&
-        reqUrl.startsWith('/devinspector/get-settings')
-      ) {
+      if (req.method === 'GET' && reqUrl.startsWith('/poke/get-settings')) {
         const settings = loadSettings(projectRoot);
         res.statusCode = 200;
         res.end(JSON.stringify({ settings }));
@@ -300,7 +279,7 @@ export function createDevInspectorMiddleware(projectRoot: string) {
       }
 
       // Save settings
-      if (req.method === 'POST' && reqUrl === '/devinspector/save-settings') {
+      if (req.method === 'POST' && reqUrl === '/poke/save-settings') {
         const rawBody = await readBody(req);
         const parsedBody: unknown = JSON.parse(rawBody);
         if (!isRecord(parsedBody)) {
@@ -320,10 +299,7 @@ export function createDevInspectorMiddleware(projectRoot: string) {
       }
 
       // Delete annotations
-      if (
-        req.method === 'POST' &&
-        reqUrl === '/devinspector/delete-annotations'
-      ) {
+      if (req.method === 'POST' && reqUrl === '/poke/delete-annotations') {
         const rawBody = await readBody(req);
         const parsedBody: unknown = JSON.parse(rawBody);
         const bodyObj = isRecord(parsedBody) ? parsedBody : {};
@@ -336,11 +312,7 @@ export function createDevInspectorMiddleware(projectRoot: string) {
           return;
         }
 
-        const annotationsDir = path.join(
-          projectRoot,
-          '.devinspector',
-          'annotations',
-        );
+        const annotationsDir = path.join(projectRoot, '.poke', 'annotations');
         const deleted: string[] = [];
         for (const rawId of ids) {
           if (typeof rawId !== 'string') continue;
@@ -358,10 +330,7 @@ export function createDevInspectorMiddleware(projectRoot: string) {
       }
 
       // Batch launch Claude
-      if (
-        req.method === 'POST' &&
-        reqUrl === '/devinspector/launch-claude-batch'
-      ) {
+      if (req.method === 'POST' && reqUrl === '/poke/launch-claude-batch') {
         const rawBody = await readBody(req);
         const parsedBody: unknown = JSON.parse(rawBody);
         const bodyObj = isRecord(parsedBody) ? parsedBody : {};
@@ -381,11 +350,7 @@ export function createDevInspectorMiddleware(projectRoot: string) {
           return;
         }
 
-        const annotationsDir = path.join(
-          projectRoot,
-          '.devinspector',
-          'annotations',
-        );
+        const annotationsDir = path.join(projectRoot, '.poke', 'annotations');
         const promptParts: string[] = [];
 
         for (const rawId of annotationIds) {
@@ -440,7 +405,7 @@ export function createDevInspectorMiddleware(projectRoot: string) {
         return;
       }
 
-      // Unknown devinspector route
+      // Unknown poke route
       next();
     } catch (err) {
       res.statusCode = 500;

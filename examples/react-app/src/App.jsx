@@ -12,7 +12,7 @@ function Counter() {
 export default function App() {
   return (
     <main style={{ fontFamily: 'system-ui', padding: '2rem' }}>
-      <h1>DevInspector React Example</h1>
+      <h1>Poke React Example</h1>
 
       <section>
         <head>

@@ -1,12 +1,12 @@
 {
-  "name": "@devinspector/vite",
+  "name": "@attk/poke-vite",
   "version": "0.1.0",
   "type": "module",
   "exports": {
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "@devinspector/core": "workspace:*"
+    "@attk/poke-core": "workspace:*"
   },
   "peerDependencies": {
     "vite": "^5 || ^6"

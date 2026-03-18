@@ -1,8 +1,8 @@
-# DevInspector
+# Poke
 
 ## Project Description
 
-DevInspector is a macOS menu bar application that enables developers to inspect web view elements on their computer. The app allows developers to:
+Poke is a macOS menu bar application that enables developers to inspect web view elements on their computer. The app allows developers to:
 
 1. **Click on web view elements** — Point-and-click interface to select individual UI elements in any web view on the system.
 2. **Capture element information** — Extract metadata about the selected element (tag, classes, styles, attributes, position, surrounding context, etc.).

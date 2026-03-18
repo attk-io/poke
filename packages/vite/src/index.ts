@@ -4,16 +4,16 @@ import { execFile } from 'node:child_process';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Plugin, ViteDevServer } from 'vite';
 
-export type DevinspectorOptions = {
+export type PokeOptions = {
   /** Absolute path to project root. Falls back to process.cwd(). */
   projectRoot?: string;
 };
 
-const VIRTUAL_MODULE_ID = '/@devinspector/client';
-const VIRTUAL_CSS_ID = '/@devinspector/client.css';
+const VIRTUAL_MODULE_ID = '/@attk/poke-core/client';
+const VIRTUAL_CSS_ID = '/@attk/poke-core/client.css';
 
 function findCoreCssPath(): string | null {
-  // Walk up from cwd looking for node_modules/@devinspector/core/dist/client.css
+  // Walk up from cwd looking for node_modules/@attk/poke-core/dist/client.css
   // This handles both hoisted (root) and nested node_modules layouts
   let dir = process.cwd();
   const root = path.parse(dir).root;
@@ -21,8 +21,8 @@ function findCoreCssPath(): string | null {
     const candidate = path.join(
       dir,
       'node_modules',
-      '@devinspector',
-      'core',
+      '@attk',
+      'poke-core',
       'dist',
       'client.css',
     );
@@ -32,19 +32,19 @@ function findCoreCssPath(): string | null {
   return null;
 }
 
-export default function devinspector(options?: DevinspectorOptions): Plugin {
+export default function poke(options?: PokeOptions): Plugin {
   const projectRoot = options?.projectRoot ?? process.cwd();
   let isProduction = false;
 
   return {
-    name: 'devinspector',
+    name: 'poke',
     enforce: 'pre',
 
     config(_config, env) {
       isProduction = env.mode === 'production' || env.command === 'build';
 
       // Ensure all packages (including @base-ui-components/react inside
-      // @devinspector/core) resolve to the host app's single copy of React.
+      // @attk/poke-core) resolve to the host app's single copy of React.
       return {
         resolve: {
           dedupe: [
@@ -60,7 +60,7 @@ export default function devinspector(options?: DevinspectorOptions): Plugin {
     configureServer(server: ViteDevServer) {
       if (isProduction) return;
 
-      // Serve pre-built CSS from @devinspector/core/dist/client.css
+      // Serve pre-built CSS from @attk/poke-core/dist/client.css
       server.middlewares.use(
         (req: IncomingMessage, res: ServerResponse, next: () => void) => {
           if (req.url === VIRTUAL_CSS_ID) {
@@ -72,7 +72,7 @@ export default function devinspector(options?: DevinspectorOptions): Plugin {
             } else {
               res.statusCode = 200;
               res.end(
-                '/* @devinspector/core CSS not built yet — run: bun run --filter @devinspector/core build:css */',
+                '/* @attk/poke-core CSS not built yet — run: bun run --filter @attk/poke-core build:css */',
               );
             }
             return;
@@ -81,7 +81,7 @@ export default function devinspector(options?: DevinspectorOptions): Plugin {
         },
       );
 
-      const middleware = createDevInspectorMiddleware(projectRoot);
+      const middleware = createPokeMiddleware(projectRoot);
       server.middlewares.use(
         (req: IncomingMessage, res: ServerResponse, next: () => void) => {
           void middleware(req, res, next);
@@ -100,7 +100,7 @@ export default function devinspector(options?: DevinspectorOptions): Plugin {
         if (isProduction) {
           return 'export default {}';
         }
-        return `import '@devinspector/core/client';`;
+        return `import '@attk/poke-core/client';`;
       }
     },
 
@@ -113,13 +113,13 @@ export default function devinspector(options?: DevinspectorOptions): Plugin {
         (addr && typeof addr === 'object' ? addr.port : null) ??
         server?.config.server?.port ??
         5173;
-      const apiUrl = `http://localhost:${String(port)}/devinspector`;
+      const apiUrl = `http://localhost:${String(port)}/poke`;
 
       return [
         {
           tag: 'meta',
           attrs: {
-            name: 'devinspector:api-url',
+            name: 'poke:api-url',
             content: apiUrl,
           },
           injectTo: 'head' as const,
@@ -291,7 +291,7 @@ function deepMerge<T extends Record<string, unknown>>(
 function loadSettings(projectRoot: string): Settings {
   try {
     const raw = fs.readFileSync(
-      path.join(projectRoot, '.devinspector', 'settings.json'),
+      path.join(projectRoot, '.poke', 'settings.json'),
       'utf-8',
     );
     const parsed: unknown = JSON.parse(raw);
@@ -303,7 +303,7 @@ function loadSettings(projectRoot: string): Settings {
 }
 
 function writeSettings(projectRoot: string, settings: Settings): void {
-  const settingsDir = path.join(projectRoot, '.devinspector');
+  const settingsDir = path.join(projectRoot, '.poke');
   fs.mkdirSync(settingsDir, { recursive: true });
   fs.writeFileSync(
     path.join(settingsDir, 'settings.json'),
@@ -479,7 +479,7 @@ function readBody(req: IncomingMessage): Promise<string> {
   });
 }
 
-function createDevInspectorMiddleware(projectRoot: string) {
+function createPokeMiddleware(projectRoot: string) {
   initSettings(projectRoot);
 
   return async (
@@ -488,7 +488,7 @@ function createDevInspectorMiddleware(projectRoot: string) {
     next: () => void,
   ) => {
     const reqUrl = req.url;
-    if (!reqUrl?.startsWith('/devinspector/')) {
+    if (!reqUrl?.startsWith('/poke/')) {
       next();
       return;
     }
@@ -506,11 +506,8 @@ function createDevInspectorMiddleware(projectRoot: string) {
     res.setHeader('Content-Type', 'application/json');
 
     try {
-      if (
-        req.method === 'GET' &&
-        reqUrl.startsWith('/devinspector/list-annotations')
-      ) {
-        const dir = path.join(projectRoot, '.devinspector', 'annotations');
+      if (req.method === 'GET' && reqUrl.startsWith('/poke/list-annotations')) {
+        const dir = path.join(projectRoot, '.poke', 'annotations');
         if (!fs.existsSync(dir)) {
           res.statusCode = 200;
           res.end(JSON.stringify([]));
@@ -529,10 +526,7 @@ function createDevInspectorMiddleware(projectRoot: string) {
         return;
       }
 
-      if (
-        req.method === 'GET' &&
-        reqUrl.startsWith('/devinspector/get-annotation')
-      ) {
+      if (req.method === 'GET' && reqUrl.startsWith('/poke/get-annotation')) {
         const parsed = new URL(reqUrl, 'http://localhost');
         const id = parsed.searchParams.get('id') || '';
         if (!id) {
@@ -542,7 +536,7 @@ function createDevInspectorMiddleware(projectRoot: string) {
         }
         const filePath = path.join(
           projectRoot,
-          '.devinspector',
+          '.poke',
           'annotations',
           `${path.basename(id)}.md`,
         );
@@ -558,7 +552,7 @@ function createDevInspectorMiddleware(projectRoot: string) {
         return;
       }
 
-      if (req.method === 'POST' && reqUrl === '/devinspector/launch-claude') {
+      if (req.method === 'POST' && reqUrl === '/poke/launch-claude') {
         const rawBody = await readBody(req);
         const parsedBody: unknown = JSON.parse(rawBody);
         const bodyObj = isRecord(parsedBody) ? parsedBody : {};
@@ -573,7 +567,7 @@ function createDevInspectorMiddleware(projectRoot: string) {
         const sanitizedId = path.basename(annotationId);
         const annotationFilePath = path.join(
           projectRoot,
-          '.devinspector',
+          '.poke',
           'annotations',
           `${sanitizedId}.md`,
         );
@@ -603,7 +597,7 @@ function createDevInspectorMiddleware(projectRoot: string) {
         return;
       }
 
-      if (req.method === 'POST' && reqUrl === '/devinspector/save-annotation') {
+      if (req.method === 'POST' && reqUrl === '/poke/save-annotation') {
         const rawBody = await readBody(req);
         const parsedBody: unknown = JSON.parse(rawBody);
         const bodyObj = isRecord(parsedBody) ? parsedBody : {};
@@ -616,11 +610,7 @@ function createDevInspectorMiddleware(projectRoot: string) {
           res.end(JSON.stringify({ ok: false, error: 'Missing fields' }));
           return;
         }
-        const targetDir = path.join(
-          projectRoot,
-          '.devinspector',
-          'annotations',
-        );
+        const targetDir = path.join(projectRoot, '.poke', 'annotations');
         const filePath = path.join(targetDir, `${path.basename(filename)}.md`);
         fs.mkdirSync(targetDir, { recursive: true });
         fs.writeFileSync(filePath, content, 'utf-8');
@@ -629,17 +619,14 @@ function createDevInspectorMiddleware(projectRoot: string) {
         return;
       }
 
-      if (
-        req.method === 'GET' &&
-        reqUrl.startsWith('/devinspector/get-settings')
-      ) {
+      if (req.method === 'GET' && reqUrl.startsWith('/poke/get-settings')) {
         const settings = loadSettings(projectRoot);
         res.statusCode = 200;
         res.end(JSON.stringify({ settings }));
         return;
       }
 
-      if (req.method === 'POST' && reqUrl === '/devinspector/save-settings') {
+      if (req.method === 'POST' && reqUrl === '/poke/save-settings') {
         const rawBody = await readBody(req);
         const parsedBody: unknown = JSON.parse(rawBody);
         if (!isRecord(parsedBody)) {

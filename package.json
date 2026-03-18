@@ -1,5 +1,5 @@
 {
-  "name": "devinspector",
+  "name": "poke",
   "private": true,
   "workspaces": [
     "packages/*",
@@ -8,10 +8,10 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "dev": "bun --filter @devinspector/example-react dev",
+    "dev": "bun --filter @attk/poke-example-react dev",
     "fmt": "prettier --write .",
     "prepare": "husky",
-    "dev:react": "bun --filter @devinspector/example-react dev"
+    "dev:react": "bun --filter @attk/poke-example-react dev"
   },
   "devDependencies": {
     "@eslint/js": "^9",

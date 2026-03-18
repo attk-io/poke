@@ -1,9 +1,9 @@
 {
-  "name": "@devinspector/example-react",
+  "name": "@attk/poke-example-react",
   "private": true,
   "type": "module",
   "scripts": {
-    "predev": "bun run --filter @devinspector/core build:css",
+    "predev": "bun run --filter @attk/poke-core build:css",
     "dev": "vite"
   },
   "dependencies": {
@@ -11,8 +11,8 @@
     "react-dom": "^19.1.0"
   },
   "devDependencies": {
-    "@devinspector/react": "workspace:*",
-    "@devinspector/vite": "workspace:*",
+    "@attk/poke-react": "workspace:*",
+    "@attk/poke-vite": "workspace:*",
     "@vitejs/plugin-react": "^4.6.0",
     "vite": "^6.3.5"
   }

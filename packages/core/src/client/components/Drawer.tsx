@@ -25,7 +25,7 @@ export function Drawer({ open, onClose, children, side }: DrawerProps) {
         <SheetContent container={containerRef} side={side}>
           <div className="flex items-center justify-between border-b border-border px-5 py-3">
             <span className="font-display text-[11px] font-normal uppercase tracking-[0.15em] text-muted-foreground">
-              DevInspector
+              Poke
             </span>
             <SheetClose
               render={

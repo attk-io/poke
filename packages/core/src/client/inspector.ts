@@ -9,7 +9,7 @@ let onCancelCallback: (() => void) | null = null;
 
 function createOverlay(): HTMLDivElement {
   const el = document.createElement('div');
-  el.id = '__devinspector-overlay';
+  el.id = '__poke-overlay';
   el.style.cssText = `
     position: fixed;
     pointer-events: none;
@@ -34,7 +34,7 @@ function onMouseMove(e: MouseEvent) {
   const el = document.elementFromPoint(e.clientX, e.clientY);
   overlay.style.display = 'block';
 
-  if (el && !isDevinspectorElement(el)) {
+  if (el && !isPokeElement(el)) {
     const rect = el.getBoundingClientRect();
     overlay.style.top = `${rect.top}px`;
     overlay.style.left = `${rect.left}px`;
@@ -53,7 +53,7 @@ function onClick(e: MouseEvent) {
   const el = document.elementFromPoint(e.clientX, e.clientY);
   overlay.style.display = 'block';
 
-  if (el && !isDevinspectorElement(el)) {
+  if (el && !isPokeElement(el)) {
     const data = captureElement(el);
     onCaptureCallback?.(data);
   }
@@ -69,11 +69,11 @@ function onKeyDown(e: KeyboardEvent) {
   }
 }
 
-function isDevinspectorElement(el: Element): boolean {
+function isPokeElement(el: Element): boolean {
   let current: Element | null = el;
   while (current) {
-    if (current.id === '__devinspector-root') return true;
-    if (current.id === '__devinspector-overlay') return true;
+    if (current.id === '__poke-root') return true;
+    if (current.id === '__poke-overlay') return true;
     current = current.parentElement;
   }
   return false;

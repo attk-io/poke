@@ -190,7 +190,7 @@ function formatRelativeTime(date: Date): string {
 }
 
 function trimAnnotationPath(absolutePath: string): string {
-  const marker = '.devinspector/';
+  const marker = '.poke/';
   const idx = absolutePath.indexOf(marker);
   if (idx === -1) return absolutePath;
   return './' + absolutePath.slice(idx);

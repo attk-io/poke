@@ -4,7 +4,7 @@ let _apiUrl: string | null = null;
 
 function getApiUrl(): string {
   if (!_apiUrl) {
-    const meta = document.querySelector('meta[name="devinspector:api-url"]');
+    const meta = document.querySelector('meta[name="poke:api-url"]');
     _apiUrl = meta?.getAttribute('content') ?? '';
   }
   return _apiUrl;

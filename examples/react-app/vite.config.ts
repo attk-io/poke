@@ -1,15 +1,15 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
-import devinspector from '@devinspector/vite';
-import devinspectorBabel from '@devinspector/react';
+import poke from '@attk/poke-vite';
+import pokeBabel from '@attk/poke-react';
 
 export default defineConfig({
   plugins: [
     react({
       babel: {
-        plugins: [devinspectorBabel],
+        plugins: [pokeBabel],
       },
     }),
-    devinspector(),
+    poke(),
   ],
 });
